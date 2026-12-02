@@ -7,7 +7,7 @@
         "start": "pnpm sql:up & pnpm build && node --enable-source-maps . VENBOT",
         "build": "node scripts/build.mjs",
         "test": "pnpm lint && pnpm testTypes",
-        "testTypes": "tsc --noEmit",
+        "testTypes": "pnpm genTypes && tsc --noEmit",
         "genTypes": "pnpm sql:types && node scripts/genTypes.mjs",
         "lint": "eslint . --ext .js,.ts",
         "lint:fix": "pnpm lint --fix",
@@ -53,7 +53,7 @@
         "pino-pretty": "^13.2.0",
         "tslib": "^2.8.1",
         "type-fest": "^5.10.0",
-        "typescript": "^7.0.2",
+        "typescript": "^6.0.3",
         "typescript-eslint": "^8.72.0"
     },
     "engines": {

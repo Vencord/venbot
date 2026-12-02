@@ -5,7 +5,7 @@
         "source.organizeImports": "explicit"
     },
     "[typescript]": {
-        "editor.defaultFormatter": "vscode.typescript-language-features"
+        "editor.defaultFormatter": "TypeScriptTeam.native-preview"
     },
     "[typescriptreact]": {
         "editor.defaultFormatter": "TypeScriptTeam.native-preview"
