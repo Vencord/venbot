@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 
-import { FastifyReply, FastifyRequest } from "fastify";
+import { FastifyError, FastifyReply, FastifyRequest } from "fastify";
 import { AnyTextableChannel, Message } from "oceanic.js";
 import { InferOutput, nullable, number, object, parse, safeParse, string, union } from "valibot";
 
@@ -8,6 +8,7 @@ import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Millis } from "~/constants";
 import { db } from "~/db";
+import { sendLinkResult } from "~/http/frontend";
 import { handleError } from "~/index";
 import { removeStickyRoles } from "~/modules/stickyRoles";
 import { fastify } from "~/server";
@@ -120,6 +121,23 @@ const LinkedRoles: Array<{
 enabled &&
     fastify.register(
         (fastify, opts, done) => {
+            fastify.setErrorHandler<FastifyError>((error, req, res) => {
+                if (error.validation) {
+                    return sendLinkResult(
+                        res,
+                        400,
+                        "The authorization link is incomplete or was cancelled. Run the link-github command in Discord to try again."
+                    );
+                }
+
+                req.log.error(error);
+                return sendLinkResult(
+                    res,
+                    500,
+                    "Something went wrong while linking your GitHub account. Please try again later."
+                );
+            });
+
             function get<const Keys extends ReadonlyArray<string>>(
                 route: string,
                 extraKeys: Keys,
@@ -135,16 +153,17 @@ enabled &&
                             required: [...extraKeys, "userId", "state"]
                         }
                     },
-                    preHandler(req, res, done) {
+                    async preHandler(req, res) {
                         const { userId, state } = req.query as Record<string, string>;
                         const storedState = githubAuthStates.get(userId);
 
                         if (!storedState || storedState.id !== state) {
-                            res.status(400).send("Invalid authorization request");
-                            return;
+                            return sendLinkResult(
+                                res,
+                                400,
+                                "This authorization link is invalid or has expired. Run the link-github command in Discord to get a new link."
+                            );
                         }
-
-                        done();
                     },
                     handler: handler as any
                 });
@@ -181,7 +200,9 @@ enabled &&
                     })
                 });
 
-                if (!githubResponse.ok) return res.status(400).send("Failed to authorise with GitHub");
+                if (!githubResponse.ok) {
+                    return sendLinkResult(res, 400, "Failed to authorise with GitHub");
+                }
 
                 const { access_token: accessToken } = (await githubResponse.json()) as any;
 
@@ -193,10 +214,14 @@ enabled &&
                     .then(data => parse(userSchema, data))
                     .catch(() => null);
 
-                if (!githubUser) return res.status(400).send("Failed to fetch user data from GitHub");
+                if (!githubUser) {
+                    return sendLinkResult(res, 400, "Failed to fetch user data from GitHub");
+                }
 
                 const userAsMember = await getAsMemberInHomeGuild(req.query.userId);
-                if (!userAsMember) return res.status(400).send("You must be in the Vencord server to link your GitHub");
+                if (!userAsMember) {
+                    return sendLinkResult(res, 400, "You must be in the Vencord server to link your GitHub");
+                }
 
                 clearTimeout(state.timeoutId);
                 githubAuthStates.delete(req.query.userId);
@@ -216,7 +241,7 @@ enabled &&
 
                     const message = err instanceof CheckError ? err.message : "Something unexpected happen";
 
-                    return res.status(400).send(`Failed to link Github: ${message}.\n\nPlease try again later.`);
+                    return sendLinkResult(res, 400, `Failed to link GitHub: ${message}.\n\nPlease try again later.`);
                 }
 
                 let result = `Successfully linked your GitHub account ${githubUser.login}.\n\n`;
@@ -224,7 +249,7 @@ enabled &&
                 if (!rolesToAdd.length) {
                     result +=
                         "It doesn't seem like you have any roles to claim. Make sure you used the correct GitHub account\n\nYou can close this tab now.";
-                    return res.send(result);
+                    return sendLinkResult(res, 200, result);
                 }
 
                 try {
@@ -235,7 +260,7 @@ enabled &&
                     });
                 } catch {
                     result += "Failed to add roles to you. Please try again later.";
-                    return res.status(400).send(result);
+                    return sendLinkResult(res, 400, result);
                 }
 
                 const existingLink = await db
@@ -284,7 +309,7 @@ enabled &&
                 result += "Gave you the following role(s):\n";
                 result += rolesToAdd.map(role => `- ${role.name} (${role.result})`).join("\n");
 
-                res.send(`${result}\n\nYou can close this tab now.`);
+                await sendLinkResult(res, 200, `${result}\n\nYou can close this tab now.`);
 
                 try {
                     await state.message.edit({ content: result });

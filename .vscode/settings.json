@@ -34,6 +34,9 @@
     "[yaml]": {
         "editor.defaultFormatter": "oxc.oxc-vscode"
     },
+    "[svelte]": {
+        "editor.defaultFormatter": "oxc.oxc-vscode"
+    },
     "js/ts.preferences.quoteStyle": "double",
     "js/ts.experimental.useTsgo": true
 }

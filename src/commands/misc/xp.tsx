@@ -2,7 +2,7 @@ import { SeparatorSpacingSize, User } from "oceanic.js";
 import { ComponentMessage, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
 
 import { defineCommand } from "~/Commands";
-import { db } from "~/db";
+import { getXpLeaders, getXpTotals } from "~/db/leaderboards";
 import { getEmoji } from "~/modules/emojiManager";
 import { getLevelForXp, getRequiredXpForNextLevel, getXpForUser } from "~/modules/xp";
 import { Paginator } from "~/util/Paginator";
@@ -57,14 +57,10 @@ defineCommand({
     usage: null,
     guildOnly: true,
     async execute({ msg, reply }) {
-        const xpStats = await db
-            .selectFrom("xp")
-            .select(({ fn }) => [fn.countAll().as("userCount"), fn.sum("xp").as("totalXp")])
-            .orderBy("xp", "desc")
-            .limit(1)
-            .executeTakeFirst();
-
-        if (!xpStats) return reply("No one has talked yet! Keep in mind that I only track XP from this server :3");
+        const xpStats = await getXpTotals();
+        if (!xpStats.userCount) {
+            return reply("No one has talked yet! Keep in mind that I only track XP from this server :3");
+        }
 
         const PAGE_SIZE = 20;
 
@@ -74,13 +70,7 @@ defineCommand({
             PAGE_SIZE,
             async (_data, page) => {
                 const offset = PAGE_SIZE * page;
-                const users = await db
-                    .selectFrom("xp")
-                    .select(["userId", "xp"])
-                    .orderBy("xp", "desc")
-                    .limit(PAGE_SIZE)
-                    .offset(offset)
-                    .execute();
+                const users = await getXpLeaders(offset, PAGE_SIZE);
 
                 return formatCountAndName(
                     users.map(({ userId, xp }, idx) => {

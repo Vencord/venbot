@@ -1,3 +1,5 @@
+packages:
+    - packages/*
 allowBuilds:
     "@google/genai": false
     better-sqlite3: true

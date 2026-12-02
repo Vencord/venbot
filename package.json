@@ -5,10 +5,10 @@
     "main": "dist/index.js",
     "scripts": {
         "start": "pnpm sql:up & pnpm build && node --enable-source-maps . VENBOT",
-        "build": "node scripts/build.mjs",
-        "test": "pnpm fmt:check && pnpm lint && pnpm testTypes",
-        "testTypes": "pnpm genTypes && tsc --noEmit",
-        "genTypes": "pnpm sql:types && node scripts/genTypes.mjs",
+        "build": "node scripts/build.mjs && pnpm --filter @venbot/frontend build",
+        "test": "pnpm fmt:check && pnpm lint && pnpm test:types",
+        "test:types": "pnpm generate-types && tsc --noEmit && pnpm --filter @venbot/frontend check",
+        "generate-types": "pnpm sql:types && node scripts/generate-types.mjs",
         "lint": "oxlint",
         "lint:fix": "pnpm lint --fix",
         "fmt": "oxfmt",
@@ -17,7 +17,7 @@
         "sql:up": "mkdir -p data && sqlite3 data/db.sqlite3 < sql/create.sql",
         "sql:down": "mkdir -p data && sqlite3 data/db.sqlite3 < sql/drop.sql",
         "sql:types": "kysely-codegen --url data/db.sqlite3",
-        "postinstall": "pnpm sql:up && pnpm genTypes"
+        "postinstall": "pnpm sql:up && pnpm generate-types"
     },
     "keywords": [],
     "author": "Vendicated <vendicated+npm@riseup.net>",

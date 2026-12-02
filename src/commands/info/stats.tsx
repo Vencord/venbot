@@ -1,7 +1,8 @@
-import { gitCommitHash, gitRemote } from "__gitData__";
+import { gitRemote } from "__gitData__";
 import { ActionRow, Button, ButtonStyles } from "~components";
 
 import { defineCommand } from "~/Commands";
+import { getBotStats } from "~/util/botStats";
 import { makeEmbedSpaces, toInlineCode } from "~/util/text";
 
 defineCommand({
@@ -10,12 +11,13 @@ defineCommand({
     description: "Display information about the bot",
     usage: null,
     async execute({ reply, msg: { client } }) {
+        const stats = getBotStats();
         const rows = [
-            ["Venbot Version", `[${toInlineCode(gitCommitHash.slice(0, 7))}](${gitRemote}/commit/${gitCommitHash})`],
-            ["Node.js", toInlineCode(process.version)],
-            ["Up Since", `<t:${Math.floor(Date.now() / 1000 - process.uptime())}:R>`],
-            ["Cached Users", client.users.size],
-            ["RAM Usage", `${Math.round(process.memoryUsage().rss / 1024 / 1024)} MB`]
+            ["Venbot Version", `[${toInlineCode(stats.version)}](${stats.commitUrl})`],
+            ["Node.js", toInlineCode(stats.nodeVersion)],
+            ["Up Since", `<t:${stats.startedAt}:R>`],
+            ["Cached Users", stats.cachedUsers],
+            ["RAM Usage", `${stats.memoryMB} MB`]
         ] as const;
 
         const longestKeyLength = Math.max(...rows.map(([key]) => key.length));

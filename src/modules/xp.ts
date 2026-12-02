@@ -22,7 +22,7 @@ export function getXpForMessage(message: Message) {
     return Math.min(Math.ceil((message.content.length / 10) ** 2), 30);
 }
 
-export async function getXpForUser(user: User) {
+export async function getXpForUser(user: Pick<User, "id">) {
     return (await db.selectFrom("xp").selectAll().where("userId", "=", user.id).executeTakeFirst()) ?? { xp: 0 };
 }
 

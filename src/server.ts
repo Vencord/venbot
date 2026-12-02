@@ -1,11 +1,9 @@
-import { readFile } from "fs/promises";
-
-import { gitRemote } from "__gitData__";
 import Fastify from "fastify";
 
 import Config from "./config";
 import { PROD } from "./constants";
-import { makeLazy } from "./util/lazy";
+import { registerFrontend } from "./http/frontend";
+import { registerStats } from "./http/stats";
 
 const { enabled, port } = Config.httpServer;
 const host = process.env.HTTP_HOST ?? "127.0.0.1";
@@ -18,16 +16,9 @@ export const fastify = Fastify({
     }
 });
 
-const getIndex = makeLazy(async () => {
-    const contents = await readFile("assets/index.html", "utf-8");
-
-    return contents.replace("%GIT_SOURCE_URL%", gitRemote);
-});
-
 if (enabled) {
-    fastify.get("/", async (req, res) => {
-        res.type("text/html").send(await getIndex());
-    });
+    fastify.register(registerFrontend);
+    fastify.register(registerStats, { prefix: "/api" });
 
     // defer listen to allow for fastify plugins to be registered before starting the server
     setImmediate(() => {

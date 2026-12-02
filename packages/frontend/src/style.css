@@ -1,0 +1,347 @@
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+    ::view-transition-group(root) {
+        animation-duration: 160ms;
+    }
+}
+@font-face {
+    font-family: Inter;
+    src: url("./Inter.var-subset.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark;
+    --bg: #282828;
+    --surface: #1d2021;
+    --text: #d4be98;
+    --muted: #a79a83;
+    --line: #45403d;
+    --purple: #d3869b;
+    --blue: #7caea3;
+    --aqua: #89b481;
+    font:
+        1rem/1.5 Inter,
+        system-ui,
+        sans-serif;
+    color: var(--text);
+    background: var(--bg);
+}
+
+@media (prefers-color-scheme: light) {
+    :root {
+        color-scheme: light;
+        --bg: #f5edca;
+        --surface: #f9f5d7;
+        --text: #644735;
+        --muted: #756452;
+        --line: #d8cbb1;
+        --purple: #945e80;
+        --blue: #45707a;
+        --aqua: #4b7a5d;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+}
+#app {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+}
+.wrap {
+    width: 60%;
+    max-width: 64rem;
+    margin-inline: auto;
+}
+header,
+footer,
+.panel,
+thead {
+    background: var(--surface);
+}
+header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+.site-nav,
+.nav-links,
+.brand,
+.intro,
+footer .wrap,
+.board-tabs,
+.pagination,
+.expression {
+    display: flex;
+    align-items: center;
+}
+.site-nav {
+    min-height: 4.25rem;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.brand {
+    gap: 0.55rem;
+    font-size: 1.3rem;
+    font-weight: 750;
+    color: var(--text);
+}
+.brand img,
+.intro img {
+    object-fit: contain;
+}
+a {
+    color: var(--blue);
+    text-underline-offset: 0.18em;
+}
+a:hover {
+    text-decoration: underline;
+}
+a:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 3px;
+}
+.brand,
+.nav-links a,
+.board-tabs a {
+    text-decoration: none;
+}
+.nav-links,
+.board-tabs {
+    gap: 1.2rem;
+}
+.nav-links a,
+.board-tabs a {
+    color: var(--text);
+    font-weight: 600;
+}
+.nav-links a[aria-current],
+.board-tabs a[aria-current] {
+    color: var(--purple);
+}
+.nav-links a:nth-child(2)[aria-current] {
+    color: var(--blue);
+}
+.nav-links a:nth-child(3)[aria-current] {
+    color: var(--aqua);
+}
+.nav-links a:hover,
+.board-tabs a:hover {
+    text-decoration: underline;
+}
+main {
+    flex: 1;
+    padding-block: 2.5rem 4rem;
+}
+h1,
+h2,
+p,
+dl {
+    margin: 0;
+}
+h1,
+h2 {
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+h1 {
+    font-size: clamp(1.9rem, 5vw, 2.6rem);
+    margin-bottom: 1.5rem;
+}
+h2 {
+    font-size: 1.4rem;
+    margin-bottom: 0.6rem;
+}
+.intro {
+    gap: 1.2rem;
+    margin-bottom: 2.5rem;
+}
+.intro h1 {
+    margin-bottom: 0.3rem;
+}
+.board-tabs {
+    flex-wrap: wrap;
+    gap: 0.2rem 1.35rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 1.6rem;
+}
+.board-tabs a {
+    display: block;
+    padding-block: 0.6rem;
+    border-bottom: 2px solid transparent;
+}
+.board-tabs a[aria-current] {
+    border-color: currentColor;
+}
+.summary,
+.rank,
+dt {
+    color: var(--muted);
+}
+.summary {
+    margin-bottom: 1rem;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+td,
+th {
+    text-align: left;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--line);
+}
+td {
+    overflow-wrap: anywhere;
+}
+td a {
+    text-decoration: none;
+}
+th {
+    font-weight: 650;
+}
+.number {
+    text-align: right;
+    white-space: nowrap;
+}
+.rank {
+    width: 4rem;
+}
+.expression {
+    gap: 0.55rem;
+}
+.expression img {
+    object-fit: contain;
+}
+.expression-status {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: normal;
+}
+.sticker-preview {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-block: 1rem;
+}
+.sticker-preview img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+.panel {
+    padding: 1.25rem 1.5rem;
+    border-radius: 0.5rem;
+}
+.profile {
+    margin-bottom: 1.3rem;
+}
+.xp-progress {
+    display: grid;
+    gap: 0.35rem;
+    margin-block: 0.75rem;
+    max-width: 24rem;
+}
+.xp-progress progress {
+    width: 100%;
+    height: 0.85rem;
+    accent-color: var(--aqua);
+}
+.expression-search {
+    display: block;
+    width: min(100%, 28rem);
+    min-height: 2.75rem;
+    margin-block: 1rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--muted);
+    border-radius: 0.35rem;
+    font: inherit;
+}
+.expression-search:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 2px;
+}
+.profile a {
+    display: inline-block;
+    margin-top: 0.5rem;
+}
+.result p {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.pagination {
+    gap: 1rem;
+    margin-top: 1rem;
+}
+.stats-list > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line);
+}
+.stats-list > div:last-child {
+    border: 0;
+}
+dd {
+    margin: 0;
+    text-align: right;
+}
+footer .wrap {
+    gap: 1.2rem;
+    min-height: 3.5rem;
+    font-size: 0.9rem;
+}
+@media (max-width: 1200px) {
+    .wrap {
+        width: 90%;
+    }
+}
+@media (max-width: 520px) {
+    .site-nav {
+        display: grid;
+        justify-content: stretch;
+        gap: 0.25rem;
+        padding-top: 0.45rem;
+    }
+    .brand {
+        width: fit-content;
+        min-height: 44px;
+    }
+    .nav-links {
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+    .nav-links a {
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+        padding-inline: 0.5rem;
+    }
+    main {
+        padding-top: 1.5rem;
+    }
+    .intro img {
+        width: 3.5rem;
+        height: 3.5rem;
+    }
+    td,
+    th {
+        padding: 0.55rem 0.35rem;
+    }
+    .rank {
+        width: 2.5rem;
+    }
+}

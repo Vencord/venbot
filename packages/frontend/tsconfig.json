@@ -1,0 +1,13 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": {
+        "lib": ["ESNext", "DOM", "DOM.Iterable"],
+        "moduleResolution": "bundler",
+        "types": ["node", "svelte", "vite/client"],
+        "noImplicitAny": true,
+        "rootDir": "../..",
+        "checkJs": true,
+        "noEmit": true
+    },
+    "include": ["src", "vite.config.js", "../../src/modules.d.ts"]
+}

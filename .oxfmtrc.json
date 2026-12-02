@@ -3,6 +3,13 @@
     "ignorePatterns": ["assets/support/*.md"],
     "tabWidth": 4,
     "semi": true,
+    "svelte": true,
+    "overrides": [
+        {
+            "files": ["**/*.svelte"],
+            "options": { "htmlWhitespaceSensitivity": "ignore" }
+        }
+    ],
     "printWidth": 120,
     "trailingComma": "none",
     "bracketSpacing": true,

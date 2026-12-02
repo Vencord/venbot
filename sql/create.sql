@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS expressionUses (
 
 CREATE INDEX IF NOT EXISTS expressionTypeIndex on expressionUses (expressionType);
 
+CREATE INDEX IF NOT EXISTS expressionRankingIndex ON expressionUses (expressionType, usageType, id, userId);
+CREATE INDEX IF NOT EXISTS memberExpressionIndex ON expressionUses (userId, expressionType, usageType, id);
+
 CREATE TABLE IF NOT EXISTS stickyRoles (
     id      TEXT NOT NULL PRIMARY KEY,
     roleIds TEXT NOT NULL              -- Comma separated list of role IDs. Sqlite doesn't support arrays.
@@ -44,6 +47,8 @@ CREATE TABLE IF NOT EXISTS xp (
     userId  TEXT PRIMARY KEY NOT NULL,
     xp      INTEGER NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS xpRankingIndex ON xp (xp DESC, userId);
 
 CREATE TABLE IF NOT EXISTS autoResponses (
     name        TEXT NOT NULL PRIMARY KEY,

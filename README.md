@@ -50,8 +50,11 @@ The script assumes the repository is at `~/venbot`; adjust it if your checkout l
 
 ## HTTP Server
 
-The bot includes a HTTP server that is used for some modules (namely GitHub linking and the Vencord reporter). If you want to enable it,
-you also have to set up a reverse proxy to forward traffic to the bot.
+Venbot serves a Svelte frontend, GitHub linking, and the Vencord reporter through its HTTP server.
+Enable `httpServer` in `config.toml` and set up a reverse proxy to forward traffic to the bot.
+
+For frontend development, run `pnpm --filter @venbot/frontend dev`. Vite forwards API requests to the local HTTP server
+on port 8152.
 
 I suggest [Caddy](https://caddyserver.com/). You can find an example Caddyfile in `assets/examples/Caddyfile`. The Caddyfile and `config.toml` file
 should have matching domains and port.

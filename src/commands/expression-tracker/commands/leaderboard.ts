@@ -1,5 +1,6 @@
 import { CommandContext, defineCommand } from "~/Commands";
-import { db, ExpressionType, ExpressionUsageType } from "~/db";
+import { ExpressionType, ExpressionUsageType } from "~/db";
+import { topExpressionUsers } from "~/db/leaderboards";
 import { Paginator } from "~/util/Paginator";
 import { toInlineCode, toTitle } from "~/util/text";
 
@@ -23,19 +24,7 @@ const makeLeaderboard =
 
         if (!id) return reply(`Did you forget to specify the ${expressionType}?`);
 
-        const stats = await db
-            .selectFrom("expressionUses")
-            .select(({ fn }) => ["userId", fn.countAll().as("count"), fn.sum(fn.countAll()).over().as("totalCount")])
-            .where(eb =>
-                eb.and({
-                    id,
-                    usageType,
-                    expressionType
-                })
-            )
-            .groupBy("userId")
-            .orderBy("count", "desc")
-            .execute();
+        const stats = await topExpressionUsers(expressionType, usageType, id).execute();
 
         if (!stats.length)
             return reply(

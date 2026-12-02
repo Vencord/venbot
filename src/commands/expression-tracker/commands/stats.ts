@@ -1,7 +1,8 @@
 import { User } from "oceanic.js";
 
 import { CommandContext, defineCommand } from "~/Commands";
-import { db, ExpressionFormatType, ExpressionType, ExpressionUsageType } from "~/db";
+import { ExpressionFormatType, ExpressionType, ExpressionUsageType } from "~/db";
+import { topExpressions } from "~/db/leaderboards";
 import { getHomeGuild } from "~/util/discord";
 import { Paginator } from "~/util/Paginator";
 import { resolveUser } from "~/util/resolvers";
@@ -62,28 +63,7 @@ async function createTop(
     expressionType: ExpressionType,
     usageType = ExpressionUsageType.MESSAGE
 ) {
-    let builder = db
-        .selectFrom("expressionUses")
-        .innerJoin("expressions", "expressions.id", "expressionUses.id")
-        .select(({ fn }) => [
-            "expressions.id",
-            "expressions.name",
-            "expressions.formatType",
-            fn.countAll().as("count"),
-            fn.sum(fn.countAll()).over().as("totalCount")
-        ])
-        .where(eb =>
-            eb.and({
-                expressionType,
-                usageType
-            })
-        )
-        .groupBy("expressions.id")
-        .orderBy("count", "desc");
-
-    if (user) builder = builder.where("userId", "=", user.id);
-
-    let stats = await builder.execute();
+    let stats = await topExpressions(expressionType, usageType, user?.id).execute();
 
     const name = usageType === ExpressionUsageType.REACTION ? "reaction" : expressionType;
 

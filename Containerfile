@@ -4,6 +4,7 @@ RUN npm install -g pnpm
 
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY packages/frontend/package.json packages/frontend/package.json
 COPY patches patches
 COPY scripts scripts
 COPY src src
@@ -19,6 +20,8 @@ RUN pnpm install --frozen-lockfile
 # Copied after installing dependencies so commits don't invalidate the dependency layer
 COPY .git .git
 
+COPY packages/frontend packages/frontend
+COPY assets/emojis/vennie.png assets/emojis/vennie.png
 RUN pnpm build
 RUN pnpm prune --prod
 
