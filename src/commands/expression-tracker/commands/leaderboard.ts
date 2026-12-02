@@ -1,4 +1,5 @@
 import { CommandContext, defineCommand } from "~/Commands";
+import Config from "~/config";
 import { ExpressionType, ExpressionUsageType } from "~/db";
 import { topExpressionUsers } from "~/db/leaderboards";
 import { Paginator } from "~/util/Paginator";
@@ -23,6 +24,18 @@ const makeLeaderboard =
         }
 
         if (!id) return reply(`Did you forget to specify the ${expressionType}?`);
+
+        if (Config.httpServer.domain) {
+            const url = new URL(Config.httpServer.domain);
+            if (usageType === ExpressionUsageType.REACTION) {
+                url.pathname = "/reactions";
+            } else {
+                url.pathname = expressionType === ExpressionType.STICKER ? "/stickers" : "/emojis";
+            }
+            url.searchParams.set("id", id);
+
+            return reply(url.href);
+        }
 
         const stats = await topExpressionUsers(expressionType, usageType, id).execute();
 

@@ -1,6 +1,7 @@
 import { User } from "oceanic.js";
 
 import { CommandContext, defineCommand } from "~/Commands";
+import Config from "~/config";
 import { ExpressionFormatType, ExpressionType, ExpressionUsageType } from "~/db";
 import { topExpressions } from "~/db/leaderboards";
 import { getHomeGuild } from "~/util/discord";
@@ -63,6 +64,18 @@ async function createTop(
     expressionType: ExpressionType,
     usageType = ExpressionUsageType.MESSAGE
 ) {
+    if (Config.httpServer.domain) {
+        const url = new URL(Config.httpServer.domain);
+        if (usageType === ExpressionUsageType.REACTION) {
+            url.pathname = "/reactions";
+        } else {
+            url.pathname = expressionType === ExpressionType.STICKER ? "/stickers" : "/emojis";
+        }
+        if (user) url.searchParams.set("user", user.id);
+
+        return reply(url.href);
+    }
+
     let stats = await topExpressions(expressionType, usageType, user?.id).execute();
 
     const name = usageType === ExpressionUsageType.REACTION ? "reaction" : expressionType;

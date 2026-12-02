@@ -2,6 +2,7 @@ import { SeparatorSpacingSize, User } from "oceanic.js";
 import { ComponentMessage, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
 
 import { defineCommand } from "~/Commands";
+import Config from "~/config";
 import { getXpLeaders, getXpTotals } from "~/db/leaderboards";
 import { getEmoji } from "~/modules/emojiManager";
 import { getLevelForXp, getRequiredXpForNextLevel, getXpForUser } from "~/modules/xp";
@@ -57,6 +58,10 @@ defineCommand({
     usage: null,
     guildOnly: true,
     async execute({ msg, reply }) {
+        if (Config.httpServer.domain) {
+            return reply(`${Config.httpServer.domain}/xp`);
+        }
+
         const xpStats = await getXpTotals();
         if (!xpStats.userCount) {
             return reply("No one has talked yet! Keep in mind that I only track XP from this server :3");

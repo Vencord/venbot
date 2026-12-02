@@ -19,6 +19,7 @@ import {
     record,
     safeParse,
     string,
+    transform,
     type InferOutput,
     type ObjectEntries
 } from "valibot";
@@ -115,7 +116,10 @@ const ConfigSchema = pipe(
 
         httpServer: enabledConfig({
             port: optional(pipe(number(), integer(), minValue(1), maxValue(65535)), 8152),
-            domain: optionalString()
+            domain: pipe(
+                optionalString(),
+                transform(url => url?.replace(/\/$/, ""))
+            )
         }),
 
         githubLinking: enabledConfig({
