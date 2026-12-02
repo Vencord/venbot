@@ -24,6 +24,7 @@ function enabledConfig<const TEntries extends ObjectEntries>(entries: TEntries) 
 const ConfigSchema = pipe(
     object({
         token: pipe(string(), minLength(1)),
+        useStaging: optional(boolean(), false),
         prefixes: array(string()),
         homeGuildId: string(),
         mode: picklist(["development", "production"]),
