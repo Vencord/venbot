@@ -72,6 +72,11 @@ const ConfigSchema = pipe(
             bannedRoles: optional(array(string()), [])
         }),
 
+        qwen: optional(object({
+            enabled: optional(boolean(), false),
+            baseUrl: optional(string(), "http://127.0.0.1:8081/v1")
+        }), {}),
+
         braveSearch: optional(object({
             apiKey: optionalString()
         })),
