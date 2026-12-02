@@ -63,31 +63,20 @@ export async function readLimitedText(res: Response, maxBytes: number): Promise<
         await res.body?.cancel();
         return null;
     }
-    if (!res.body) {
-        return "";
-    }
+    return res.body ? readLimitedStream(res.body, maxBytes) : "";
+}
 
-    const reader = res.body.getReader();
+export async function readLimitedStream(body: AsyncIterable<Uint8Array>, maxBytes: number): Promise<string | null> {
     const chunks: Uint8Array[] = [];
     let total = 0;
 
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) {
-                break;
-            }
-
-            total += value.byteLength;
-            if (total > maxBytes) {
-                await reader.cancel();
-                return null;
-            }
-
-            chunks.push(value);
+    for await (const chunk of body) {
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+            return null;
         }
-    } finally {
-        reader.releaseLock();
+
+        chunks.push(chunk);
     }
 
     return Buffer.concat(chunks).toString("utf8");
