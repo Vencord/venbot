@@ -1,8 +1,9 @@
-import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { readFile } from "fs/promises";
 import { join } from "path";
-import Config from "~/config";
 
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+
+import Config from "~/config";
 import { ASSET_DIR } from "~/constants";
 import { daily } from "~/util/daily";
 import { getHomeGuild } from "~/util/discord";
@@ -21,7 +22,7 @@ export async function drawBlobCatCozy(color: string, size = 512) {
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll("\"", "&quot;")
+        .replaceAll('"', "&quot;")
         .replaceAll("'", "&#039;");
 
     const base = join(ASSET_DIR, "image-gen/regular-icon");
@@ -45,10 +46,7 @@ export async function drawBlobCatCozy(color: string, size = 512) {
 export async function rerollCotd(inputHex?: string) {
     const hexColor = inputHex ?? randomHexColor();
     const {
-        name: {
-            value: name,
-            closest_named_hex: hex
-        }
+        name: { value: name, closest_named_hex: hex }
     } = await fetchJson<ColorResponse>("https://www.thecolorapi.com/id?hex=" + hexColor.slice(1));
 
     const color = parseInt(hex.slice(1), 16);
@@ -57,7 +55,7 @@ export async function rerollCotd(inputHex?: string) {
     await getHomeGuild()!.editRole(Config.roles.cotd, {
         name: `cozy of the day (${name.toLowerCase()})`,
         colors: {
-            primaryColor: color,
+            primaryColor: color
         },
         icon,
         reason: "Rerolled cozy of the day"

@@ -26,5 +26,5 @@ defineCommand({
         const won = resultIsHeads === betIsHeads;
 
         return reply(`${response} You ${won ? "won" : "lost"}`);
-    },
+    }
 });

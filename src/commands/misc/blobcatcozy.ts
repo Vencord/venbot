@@ -13,17 +13,18 @@ defineCommand({
             color = randomHexColor();
         } else {
             const parsed = Number(color.replace(/^#/, "0x"));
-            if (parsed)
-                color = toHexColorString(parsed);
+            if (parsed) color = toHexColorString(parsed);
         }
 
         const cozy = await drawBlobCatCozy(color);
 
         return reply({
-            files: [{
-                name: "blobcatcozy.png",
-                contents: cozy
-            }]
+            files: [
+                {
+                    name: "blobcatcozy.png",
+                    contents: cozy
+                }
+            ]
         });
     }
 });

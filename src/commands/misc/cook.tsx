@@ -14,16 +14,17 @@ function getEmojiSegments(input: string) {
 }
 
 async function cook(emoji1: string, emoji2: string) {
-    const url = "https://tenor.googleapis.com/v2/featured?" + new URLSearchParams({
-        key: "AIzaSyACvEq5cnT7AcHpDdj64SE3TJZRhW-iHuo",
-        client_key: "emoji_kitchen_funbox",
-        q: `${emoji1}_${emoji2}`,
-        collection: "emoji_kitchen_v6",
-        contentfilter: "high"
-    });
+    const url =
+        "https://tenor.googleapis.com/v2/featured?" +
+        new URLSearchParams({
+            key: "AIzaSyACvEq5cnT7AcHpDdj64SE3TJZRhW-iHuo",
+            client_key: "emoji_kitchen_funbox",
+            q: `${emoji1}_${emoji2}`,
+            collection: "emoji_kitchen_v6",
+            contentfilter: "high"
+        });
 
-    const data = await fetchGoogle(url)
-        .then(res => res.json());
+    const data = await fetchGoogle(url).then(res => res.json());
     const result = data?.results?.[0];
     if (!result) return null;
 
@@ -59,9 +60,11 @@ defineCommand({
 
         return reply({
             content: "🧑‍🍳",
-            embeds: [{
-                image: { url: data.url }
-            }]
+            embeds: [
+                {
+                    image: { url: data.url }
+                }
+            ]
         });
-    },
+    }
 });

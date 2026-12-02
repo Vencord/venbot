@@ -1,13 +1,11 @@
 import { createHash, randomUUID } from "crypto";
 import { closeSync, fsyncSync, openSync, renameSync, statSync, unlinkSync, writeSync } from "fs";
 import { dirname } from "path";
+
 import { ignoreErrors } from "./functions";
 
 export function atomicWriteFileSync(filePath: string, data: string | Buffer) {
-    const suffix = createHash("sha1")
-        .update(String(process.pid))
-        .update(String(randomUUID()))
-        .digest("hex");
+    const suffix = createHash("sha1").update(String(process.pid)).update(String(randomUUID())).digest("hex");
 
     const tmpFileName = filePath + "." + suffix;
 

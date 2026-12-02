@@ -50,5 +50,5 @@ defineCommand({
             () => reply(msg, "Now testing! " + getEmoji("shipit")),
             err => reply(msg, "### Something went wrong\n" + toCodeblock(String(err.cause ?? err)))
         );
-    },
+    }
 });

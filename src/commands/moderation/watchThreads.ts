@@ -10,7 +10,8 @@ import { Vaius } from "~/Vaius";
 defineCommand({
     name: "threads",
     aliases: ["thread"],
-    description: "Watches your threads to make sure they always stay open! Specify a channel to watch all threads in that channel.",
+    description:
+        "Watches your threads to make sure they always stay open! Specify a channel to watch all threads in that channel.",
     usage: "<[w]atch|[u]nwatch|[l]ist> [thread|channel]",
     guildOnly: true,
     allowedRoles: [Config.roles.mod],
@@ -19,23 +20,21 @@ defineCommand({
         action = action.toLowerCase();
 
         if ("list".startsWith(action))
-            return reply(`Currently watching:\n${BotState.stickyThreads.map(id => `<#${id}>`).join("  ") || `${Emoji.SeeNoEvil} Nothing`}`);
+            return reply(
+                `Currently watching:\n${BotState.stickyThreads.map(id => `<#${id}>`).join("  ") || `${Emoji.SeeNoEvil} Nothing`}`
+            );
 
         const isRemove = "unwatch".startsWith(action);
-        if (!isRemove && !"watch".startsWith(action))
-            return react(Emoji.QuestionMark);
+        if (!isRemove && !"watch".startsWith(action)) return react(Emoji.QuestionMark);
 
         const threadOrChannel = await resolveChannel(threadOrChannelResolvable);
-        if (!threadOrChannel)
-            return reply("I couldn't find that channel/thread");
+        if (!threadOrChannel) return reply("I couldn't find that channel/thread");
 
         const isListed = BotState.stickyThreads.includes(threadOrChannel.id);
 
-        if (isRemove && !isListed)
-            return reply("I wasn't watching that anyway you silly banana");
+        if (isRemove && !isListed) return reply("I wasn't watching that anyway you silly banana");
 
-        if (!isRemove && isListed)
-            return reply(`${Emoji.Owl} Two steps ahead of you `);
+        if (!isRemove && isListed) return reply(`${Emoji.Owl} Two steps ahead of you `);
 
         if (isRemove) {
             BotState.stickyThreads = BotState.stickyThreads.filter(id => id !== threadOrChannel.id);
@@ -46,7 +45,7 @@ defineCommand({
 
             return reply(`${Emoji.Owl} Okay, now watching <#${threadOrChannel.id}>`);
         }
-    },
+    }
 });
 
 Vaius.on("threadUpdate", async (thread, oldThread) => {
@@ -57,10 +56,8 @@ Vaius.on("threadUpdate", async (thread, oldThread) => {
 
     const auditLog = await thread.guild.getAuditLog({ actionType: AuditLogActionTypes.THREAD_UPDATE, limit: 10 });
 
-    const wasManualArchive = auditLog.entries.some(e =>
-        e.targetID === thread.id &&
-        e.userID &&
-        e.changes?.some(c => c.key === "archived" && c.new_value === true)
+    const wasManualArchive = auditLog.entries.some(
+        e => e.targetID === thread.id && e.userID && e.changes?.some(c => c.key === "archived" && c.new_value === true)
     );
 
     if (wasManualArchive) return;

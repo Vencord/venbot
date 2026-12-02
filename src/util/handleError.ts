@@ -6,8 +6,7 @@ import { logDevDebug } from "~/util/logAction";
 import { toCodeblock } from "~/util/text";
 
 export async function handleError(title: string, err: unknown) {
-    if (err instanceof DiscordHTTPError && err.status >= 500)
-        return;
+    if (err instanceof DiscordHTTPError && err.status >= 500) return;
 
     console.error(`${title}:`, err);
 
@@ -17,10 +16,12 @@ export async function handleError(title: string, err: unknown) {
     const text = stack || inspect(err);
 
     await logDevDebug({
-        embeds: [{
-            title,
-            description: toCodeblock(text, stack ? "js" : ""),
-            color: 0xff0000
-        }]
+        embeds: [
+            {
+                title,
+                description: toCodeblock(text, stack ? "js" : ""),
+                color: 0xff0000
+            }
+        ]
     });
 }

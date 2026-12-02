@@ -25,7 +25,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
-
 export function seededRandom(seed: string) {
     let n = 0xefc8249d;
 
@@ -50,16 +49,13 @@ export function seededRandom(seed: string) {
     let s2 = mash(" ");
 
     s0 -= mash(seed);
-    if (s0 < 0)
-        s0++;
+    if (s0 < 0) s0++;
 
     s1 -= mash(seed);
-    if (s1 < 0)
-        s1++;
+    if (s1 < 0) s1++;
 
     s2 -= mash(seed);
-    if (s2 < 0)
-        s2++;
+    if (s2 < 0) s2++;
 
     const t = 2091639 * s0 + 2.3283064365386963e-10; // 2^-32
     return t - (t | 0);

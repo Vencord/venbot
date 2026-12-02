@@ -1,4 +1,10 @@
-import { ButtonComponent, ComponentTypes, SectionComponent, TextDisplayComponent, ThumbnailComponent } from "oceanic.js";
+import {
+    ButtonComponent,
+    ComponentTypes,
+    SectionComponent,
+    TextDisplayComponent,
+    ThumbnailComponent
+} from "oceanic.js";
 
 import { childrenToArray } from "./utils";
 

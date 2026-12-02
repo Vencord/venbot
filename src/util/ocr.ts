@@ -7,16 +7,18 @@ let schedulerPromise: Promise<Scheduler> | null = null;
 async function initScheduler() {
     const newScheduler = createScheduler();
 
-    await Promise.all(Array.from({ length: 3 }, async () => {
-        const worker = await createWorker("eng", Tesseract.OEM.LSTM_ONLY, {
-            cachePath: "./data/tesscache",
-            errorHandler: e => console.error("Tesseract worker error:", e)
-        });
-        await worker.setParameters({
-            tessedit_char_whitelist: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$.:/ ",
-        });
-        newScheduler.addWorker(worker);
-    }));
+    await Promise.all(
+        Array.from({ length: 3 }, async () => {
+            const worker = await createWorker("eng", Tesseract.OEM.LSTM_ONLY, {
+                cachePath: "./data/tesscache",
+                errorHandler: e => console.error("Tesseract worker error:", e)
+            });
+            await worker.setParameters({
+                tessedit_char_whitelist: "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$.:/ "
+            });
+            newScheduler.addWorker(worker);
+        })
+    );
 
     return newScheduler;
 }
@@ -46,7 +48,7 @@ export async function readTextFromImage(image: Buffer): Promise<string> {
     } catch (e) {
         if (e instanceof Error && e.message === "OCR job timed out") {
             schedulerPromise = null;
-            void scheduler.terminate().catch(() => { });
+            void scheduler.terminate().catch(() => {});
         }
 
         throw e;

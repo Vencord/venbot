@@ -2,7 +2,7 @@
  * https://github.com/mattdesl/gifenc/blob/main/types.d.ts
  * Copyright (c) 2017 Matt DesLauriers
  * SPDX-License-Identifier: MIT
-*/
+ */
 
 declare module "gifenc" {
     type Format = "rgb565" | "rgb444" | "rgba4444";
@@ -31,12 +31,7 @@ declare module "gifenc" {
     };
 
     type Encoder = {
-        writeFrame: (
-            index: Uint8Array,
-            width: number,
-            height: number,
-            ops?: WriteFrameOpts,
-        ) => void;
+        writeFrame: (index: Uint8Array, width: number, height: number, ops?: WriteFrameOpts) => void;
         finish: () => void;
         bytes: () => Uint8Array;
         bytesView: () => Uint8Array;
@@ -49,24 +44,24 @@ declare module "gifenc" {
     export declare function quantize(
         rgba: Uint8Array | Uint8ClampedArray,
         maxColors: number,
-        options?: QuantizeOptions,
+        options?: QuantizeOptions
     ): number[][];
 
     export declare function applyPalette(
         rgba: Uint8Array | Uint8ClampedArray,
         palette: number[][],
-        format?: Format,
+        format?: Format
     ): Uint8Array;
 
     export declare function GIFEncoder(opts?: GIFEncoderOpts): Encoder;
 
     export declare function nearestColorIndex(
         palette: number[][],
-        pixel: [number, number, number] | [number, number, number],
+        pixel: [number, number, number] | [number, number, number]
     ): number;
 
     export declare function nearestColorIndexWithDistance(
         palette: number[][],
-        pixel: [number, number, number] | [number, number, number],
+        pixel: [number, number, number] | [number, number, number]
     ): [number, number];
 }

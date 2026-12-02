@@ -14,12 +14,12 @@ export const db = new Kysely<DB>({ dialect });
 
 export const enum ExpressionType {
     EMOJI = "emoji",
-    STICKER = "sticker",
+    STICKER = "sticker"
 }
 
 export const enum ExpressionUsageType {
     MESSAGE = "message",
-    REACTION = "reaction",
+    REACTION = "reaction"
 }
 
 export const enum ExpressionFormatType {

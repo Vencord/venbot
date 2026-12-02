@@ -1,6 +1,8 @@
 import { readdir, readFile } from "fs/promises";
-import { Message } from "oceanic.js";
 import { join } from "path";
+
+import { Message } from "oceanic.js";
+
 import { ASSET_DIR } from "~/constants";
 import { sendDm } from "~/util/discord";
 import { silently } from "~/util/functions";
@@ -17,8 +19,10 @@ readdir(annoyingDomainsDir)
                 .map(async s => {
                     const content = await readFile(join(annoyingDomainsDir, s), "utf8");
                     return content.trim().split("\n");
-                }))
-    ).then(domains => {
+                })
+        )
+    )
+    .then(domains => {
         const list = domains
             .flat()
             .filter(Boolean)
@@ -30,12 +34,14 @@ readdir(annoyingDomainsDir)
     });
 
 export async function moderateImageHosts(msg: Message) {
-    if (!imageHostRegex.test(msg.content))
-        return false;
+    if (!imageHostRegex.test(msg.content)) return false;
 
-    return silently(msg.delete().then(() =>
-        sendDm(msg.author, {
-            content: "cdn.discordapp.com is a free and great way to share images! (Please stop using stupid image hosts)"
-        })
-    ));
+    return silently(
+        msg.delete().then(() =>
+            sendDm(msg.author, {
+                content:
+                    "cdn.discordapp.com is a free and great way to share images! (Please stop using stupid image hosts)"
+            })
+        )
+    );
 }

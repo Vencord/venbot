@@ -12,7 +12,9 @@ const VersionRe = />Version<\/div><div class="[^"]+">(\d+\.\d+\.\d+)<\/div>/;
 const getGithubTags = makeCachedJsonFetch<GithubTag[]>("https://api.github.com/repos/Vendicated/Vencord/tags");
 
 const getChromeVersion = ttlLazy(async () => {
-    const res = await fetchGoogle("https://chromewebstore.google.com/detail/vencord-web/cbghhgpcnddeihccjmnadmkaejncjndb").then(res => res.text());
+    const res = await fetchGoogle(
+        "https://chromewebstore.google.com/detail/vencord-web/cbghhgpcnddeihccjmnadmkaejncjndb"
+    ).then(res => res.text());
 
     const version = VersionRe.exec(res)?.[1];
     return version ?? ttlLazyFailure;
@@ -29,9 +31,10 @@ defineCommand({
 
         const [latestTag] = await getGithubTags();
 
-        const message = latestTag.name === `v${version}`
-            ? `The Vencord Chrome Extension is up to date! (v${version})`
-            : `The Vencord Chrome Extension is out of date! (v${version} vs ${latestTag.name})`;
+        const message =
+            latestTag.name === `v${version}`
+                ? `The Vencord Chrome Extension is up to date! (v${version})`
+                : `The Vencord Chrome Extension is out of date! (v${version} vs ${latestTag.name})`;
 
         reply(message);
     }

@@ -1,4 +1,5 @@
 import { createUserContent } from "@google/genai";
+
 import { ai } from "../misc/gemini";
 
 export async function parseBulkBadges(text: string) {
@@ -26,15 +27,21 @@ export async function parseBulkBadges(text: string) {
 
     const result = await ai.models.generateContent({
         model: "gemini-2.5-flash-lite",
-        contents: [
-            createUserContent(prompt),
-            createUserContent(text)
-        ]
+        contents: [createUserContent(prompt), createUserContent(text)]
     });
 
     try {
         const parsed = JSON.parse(result.text!) as [string, string][];
-        if (!Array.isArray(parsed) || !parsed.every(item => Array.isArray(item) && item.length === 2 && typeof item[0] === "string" && typeof item[1] === "string")) {
+        if (
+            !Array.isArray(parsed) ||
+            !parsed.every(
+                item =>
+                    Array.isArray(item) &&
+                    item.length === 2 &&
+                    typeof item[0] === "string" &&
+                    typeof item[1] === "string"
+            )
+        ) {
             throw new Error("Parsed result is not an array of [string, string] pairs.");
         }
 

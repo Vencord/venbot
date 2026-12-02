@@ -15,9 +15,7 @@ export function mustParse<const TSchema extends BaseSchema<unknown, unknown, Bas
             .map(({ path, expected, received }) => `\t${path[0].key}: expected ${expected}, got ${received}`)
             .join("\n");
 
-        message += issues
-            ? `\n${issues}`
-            : e.message;
+        message += issues ? `\n${issues}` : e.message;
 
         console.error(message);
         process.exit(1);

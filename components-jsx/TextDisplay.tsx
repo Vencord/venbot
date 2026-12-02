@@ -16,6 +16,6 @@ export function TextDisplay({ children, id }: TextDisplayProps): TextDisplayComp
     return {
         type: ComponentTypes.TEXT_DISPLAY,
         content: children,
-        id,
+        id
     };
 }

@@ -1,6 +1,8 @@
 import { DiscordRESTError, User } from "oceanic.js";
+
 import { db } from "~/db";
 import { fetchBuffer } from "~/util/fetch";
+
 import { emojiCache, getEmojiData, uploadEmoji } from "./emojiManager";
 
 const getEmojiName = (user: User) => `av${user.id}`;
@@ -13,7 +15,10 @@ async function uploadAvatarEmoji(user: User) {
                 await fetchBuffer(user.avatarURL(user.avatar!.startsWith("a_") ? "gif" : "png", size))
             );
         } catch (e) {
-            if (!(e instanceof DiscordRESTError) || e.code !== 50138 /* Failed to resize asset below the maximum size: 262144 */)
+            if (
+                !(e instanceof DiscordRESTError) ||
+                e.code !== 50138 /* Failed to resize asset below the maximum size: 262144 */
+            )
                 throw e;
         }
     }
@@ -43,17 +48,15 @@ async function uploadUserEmoji(user: User) {
 export async function getUserEmojiData(user: User) {
     const { avatar, id, defaultAvatar } = user;
 
-    if (!avatar)
-        return getEmojiData(`avatar${defaultAvatar}`);
+    if (!avatar) return getEmojiData(`avatar${defaultAvatar}`);
 
-    const data = await db.selectFrom("userAvatarEmojis")
+    const data = await db
+        .selectFrom("userAvatarEmojis")
         .where("userId", "=", id)
         .select(["emojiId", "avatarHash"])
         .executeTakeFirst();
 
-    return data?.avatarHash === avatar
-        ? getEmojiData(getEmojiName(user))
-        : await uploadUserEmoji(user);
+    return data?.avatarHash === avatar ? getEmojiData(getEmojiName(user)) : await uploadUserEmoji(user);
 }
 
 export async function getUserEmoji(user: User) {

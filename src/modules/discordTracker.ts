@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
+
 import { EmbedOptions } from "oceanic.js";
 
 import Config from "~/config";
@@ -37,43 +38,47 @@ interface DispatchInputs {
 
 export const DefaultReporterBranch = "dev";
 
-const { canaryMessageId, enabled, logChannelId, pat, stableMessageId, statusChannelId, webhookSecret } = Config.reporter;
+const { canaryMessageId, enabled, logChannelId, pat, stableMessageId, statusChannelId, webhookSecret } =
+    Config.reporter;
 
-const pendingReports = new TTLMap<string, ReportData>(
-    10 * Millis.MINUTE,
-    (_id, report) => Vaius.rest.channels.createMessage(logChannelId, {
-        content: `Timed out while testing ${report.branch} ${report.hash[report.branch] || "with unknown hash"}`,
+const pendingReports = new TTLMap<string, ReportData>(10 * Millis.MINUTE, (_id, report) =>
+    Vaius.rest.channels.createMessage(logChannelId, {
+        content: `Timed out while testing ${report.branch} ${report.hash[report.branch] || "with unknown hash"}`
     })
 );
 
-export async function triggerReportWorkflow({ ref, inputs }: { ref: string, inputs: DispatchInputs; }) {
-    return await doFetch("https://api.github.com/repos/Vendicated/Vencord/actions/workflows/reportBrokenPlugins.yml/dispatches", {
-        method: "POST",
-        headers: {
-            Authorization: `Bearer ${pat}`,
-        },
-        body: JSON.stringify({
-            ref,
-            inputs
-        })
-    });
+export async function triggerReportWorkflow({ ref, inputs }: { ref: string; inputs: DispatchInputs }) {
+    return await doFetch(
+        "https://api.github.com/repos/Vendicated/Vencord/actions/workflows/reportBrokenPlugins.yml/dispatches",
+        {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${pat}`
+            },
+            body: JSON.stringify({
+                ref,
+                inputs
+            })
+        }
+    );
 }
 
 async function fetchHash(url: string) {
-    return doFetch(url)
-        .then(res => res.headers.get("x-build-id") ?? Promise.reject(new Error(`No x-build-id header found for ${url}`)));
+    return doFetch(url).then(
+        res => res.headers.get("x-build-id") ?? Promise.reject(new Error(`No x-build-id header found for ${url}`))
+    );
 }
 
 async function checkVersions() {
     const [stable, canary] = await Promise.all([
         fetchHash("https://discord.com/app"),
-        fetchHash("https://canary.discord.com/app"),
+        fetchHash("https://canary.discord.com/app")
     ]);
 
-    const versions = BotState.discordTracker ??= {
+    const versions = (BotState.discordTracker ??= {
         stableHash: stable,
         canaryHash: canary
-    };
+    });
 
     if (versions.stableHash !== stable) {
         versions.stableHash = stable;
@@ -86,8 +91,11 @@ async function checkVersions() {
     }
 }
 
-
-export async function testDiscordVersion<B extends Branch>(branch: B, hash: Record<B extends "both" ? "stable" | "canary" : B, string>, options: ReporterOptions = {}) {
+export async function testDiscordVersion<B extends Branch>(
+    branch: B,
+    hash: Record<B extends "both" ? "stable" | "canary" : B, string>,
+    options: ReporterOptions = {}
+) {
     const {
         shouldLog = true,
         shouldUpdateStatus = true,
@@ -160,7 +168,8 @@ async function handleReportSubmit(report: ReportData, data: any) {
     if (descriptionTooLarge || contentLength > 6000) {
         data.embeds.forEach((embed, i) => {
             if (i !== 0) {
-                embed.description = "The report is too long to display here. Please check [on GitHub](https://github.com/Vendicated/Vencord/actions/workflows/reportBrokenPlugins.yml).";
+                embed.description =
+                    "The report is too long to display here. Please check [on GitHub](https://github.com/Vendicated/Vencord/actions/workflows/reportBrokenPlugins.yml).";
             }
         });
     }
@@ -171,9 +180,8 @@ async function handleReportSubmit(report: ReportData, data: any) {
         Vaius.rest.channels.createMessage(logChannelId, data);
     }
 
-    const latestHash = report.branch === "canary"
-        ? BotState.discordTracker!.canaryHash
-        : BotState.discordTracker!.stableHash;
+    const latestHash =
+        report.branch === "canary" ? BotState.discordTracker!.canaryHash : BotState.discordTracker!.stableHash;
 
     if (!report.shouldUpdateStatus || latestHash !== report.hash[report.branch]) {
         return;
@@ -207,39 +215,40 @@ if (enabled) {
     setInterval(checkVersions, 30 * Millis.SECOND);
     checkVersions();
 
-    fastify.register(async fastify => {
-        // we need body as string instead of object to verify the signature
-        fastify.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body, done) => {
-            done(null, body);
-        });
+    fastify.register(
+        async fastify => {
+            // we need body as string instead of object to verify the signature
+            fastify.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body, done) => {
+                done(null, body);
+            });
 
-        fastify.post("/webhook", { schema }, async (req, res) => {
-            const { runId } = req.query as any;
+            fastify.post("/webhook", { schema }, async (req, res) => {
+                const { runId } = req.query as any;
 
-            const report = pendingReports.get(runId);
-            if (!report) {
-                res.status(404).send("Unknown runId");
-                return;
-            }
+                const report = pendingReports.get(runId);
+                if (!report) {
+                    res.status(404).send("Unknown runId");
+                    return;
+                }
 
-            const data = req.body as string;
-            const signature = req.headers["x-signature"] as string;
+                const data = req.body as string;
+                const signature = req.headers["x-signature"] as string;
 
-            const mac = createHmac("sha256", webhookSecret)
-                .update(data)
-                .digest();
-            const expected = Buffer.from(signature.replace("sha256=", ""), "hex");
+                const mac = createHmac("sha256", webhookSecret).update(data).digest();
+                const expected = Buffer.from(signature.replace("sha256=", ""), "hex");
 
-            if (!timingSafeEqual(mac, expected)) {
-                res.status(401).send("Invalid X-Signature");
-                return;
-            }
+                if (!timingSafeEqual(mac, expected)) {
+                    res.status(401).send("Invalid X-Signature");
+                    return;
+                }
 
-            await handleReportSubmit(report, JSON.parse(data));
+                await handleReportSubmit(report, JSON.parse(data));
 
-            res.status(200).send();
-        });
-    }, {
-        prefix: "/reporter"
-    });
+                res.status(200).send();
+            });
+        },
+        {
+            prefix: "/reporter"
+        }
+    );
 }

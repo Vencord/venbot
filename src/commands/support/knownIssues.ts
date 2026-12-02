@@ -20,17 +20,23 @@ export async function findThreads(client: Client): Promise<PublicThreadChannel[]
     return [...threads];
 }
 
-
 function buildURL(guildId: string, channelId: string, messageId: string) {
     return `https://discord.com/channels/${guildId}/${channelId}/${messageId}`;
 }
 
-export async function buildIssueEmbed(thread: PublicThreadChannel, invoker: User, guildId: string): Promise<EmbedOptions> {
-    const messages = await thread.getMessages({ limit: 50, after: (BigInt(thread.id) - 1n).toString() })
+export async function buildIssueEmbed(
+    thread: PublicThreadChannel,
+    invoker: User,
+    guildId: string
+): Promise<EmbedOptions> {
+    const messages = await thread
+        .getMessages({ limit: 50, after: (BigInt(thread.id) - 1n).toString() })
         .then(res => res.reverse())
-        .then(res => res.filter(m =>
-            m.content && (m.type === MessageTypes.DEFAULT || m.type === MessageTypes.THREAD_STARTER_MESSAGE)
-        ))
+        .then(res =>
+            res.filter(
+                m => m.content && (m.type === MessageTypes.DEFAULT || m.type === MessageTypes.THREAD_STARTER_MESSAGE)
+            )
+        )
         .then(res => res.slice(0, 10));
 
     if (!messages.length) throw new Error(`Failed to retrieve thread messages from ${thread.mention}`);
@@ -59,7 +65,7 @@ export async function buildIssueEmbed(thread: PublicThreadChannel, invoker: User
         color: 0xfc5858,
         description: content,
         url: buildURL(guildId, thread.id, thread.id),
-        footer: { text: `Auto-response invoked by ${invoker.tag}` },
+        footer: { text: `Auto-response invoked by ${invoker.tag}` }
     };
 }
 
@@ -74,8 +80,7 @@ defineCommand({
     async execute({ msg, createMessage, reply }, query) {
         const threads = await findThreads(msg.client);
 
-        if (!threads)
-            return reply("that ain't a forum channel ⁉️");
+        if (!threads) return reply("that ain't a forum channel ⁉️");
 
         const match = run(() => {
             if (!query) return;
@@ -94,19 +99,11 @@ defineCommand({
             return createMessage({
                 messageReference: { messageID: msg.referencedMessage?.id ?? msg.id },
                 allowedMentions: { repliedUser: isReply },
-                embeds: [
-                    await buildIssueEmbed(
-                        match,
-                        msg.author,
-                        msg.guild.id
-                    )
-                ],
+                embeds: [await buildIssueEmbed(match, msg.author, msg.guild.id)]
             });
         }
 
-        const response = threads
-            .map(({ name }, index) => `**${index + 1}.** ${name}`)
-            .join("\n");
+        const response = threads.map(({ name }, index) => `**${index + 1}.** ${name}`).join("\n");
 
         return reply(response || "I couldn't find any issues :d");
     }

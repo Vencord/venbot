@@ -6,15 +6,7 @@ import { Vaius } from "~/Vaius";
 const GermanChannelId = "1121201005456011366";
 
 let currentIndex = 0;
-const GermanSpeakingCountryFlags = [
-    "🇩🇪",
-    "🇦🇹",
-    "🇨🇭",
-    "🇱🇮",
-    "🇱🇺",
-    "🇧🇪",
-    "🇳🇦"
-];
+const GermanSpeakingCountryFlags = ["🇩🇪", "🇦🇹", "🇨🇭", "🇱🇮", "🇱🇺", "🇧🇪", "🇳🇦"];
 
 hourly(() => {
     const chan = Vaius.getChannel(GermanChannelId) as GuildChannel;

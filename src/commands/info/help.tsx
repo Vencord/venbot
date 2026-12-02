@@ -1,5 +1,14 @@
 import { gitRemote } from "__gitData__";
 import { SeparatorSpacingSize } from "oceanic.js";
+import {
+    ActionRow,
+    ComponentMessage,
+    Container,
+    Separator,
+    StringOption,
+    StringSelect,
+    TextDisplay
+} from "~components";
 
 import { CommandContext, Commands, defineCommand, FullCommand } from "~/Commands";
 import Config from "~/config";
@@ -7,7 +16,6 @@ import { ZWSP } from "~/constants";
 import { groupBy } from "~/util/arrays";
 import { PaginatorCv2 } from "~/util/PaginatorCv2";
 import { makeEmbedSpaces, snakeToTitle, stripIndent, toCodeblock, toInlineCode, toTitle } from "~/util/text";
-import { ActionRow, ComponentMessage, Container, Separator, StringOption, StringSelect, TextDisplay } from "~components";
 
 defineCommand({
     name: "help",
@@ -17,41 +25,49 @@ defineCommand({
     async execute(ctx, commandName) {
         const { prefix, reply } = ctx;
 
-        if (!commandName)
-            return await createCommandList(ctx);
+        if (!commandName) return await createCommandList(ctx);
 
         let cmd = Commands[commandName];
-        if (!cmd && commandName.startsWith(prefix))
-            cmd = Commands[commandName.slice(prefix.length)];
+        if (!cmd && commandName.startsWith(prefix)) cmd = Commands[commandName.slice(prefix.length)];
 
-        const content = cmd
-            ? commandHelp(cmd, ctx)
-            : (
-                <ComponentMessage>
-                    <TextDisplay>{`Command ${toInlineCode(commandName)} not found.`}</TextDisplay>
-                </ComponentMessage>
-            );
+        const content = cmd ? (
+            commandHelp(cmd, ctx)
+        ) : (
+            <ComponentMessage>
+                <TextDisplay>{`Command ${toInlineCode(commandName)} not found.`}</TextDisplay>
+            </ComponentMessage>
+        );
 
         return reply(content);
-    },
+    }
 });
 
 const formatCategory = (category: string) => toTitle(category, /[ -]/) + " Commands";
 
-function JumpToCategory({ pages, paginator }: { pages: string[], paginator: PaginatorCv2<FullCommand>; }) {
+function JumpToCategory({ pages, paginator }: { pages: string[]; paginator: PaginatorCv2<FullCommand> }) {
     return (
         <>
             <Separator spacing={SeparatorSpacingSize.LARGE} />
             <ActionRow>
-                <StringSelect customID={`paginator:go-to:${paginator.id}`} placeholder="Jump to category" disabled={paginator.isDestroyed}>
-                    {pages.map((p, i) => <StringOption label={formatCategory(p)} value={String(i)} />)}
+                <StringSelect
+                    customID={`paginator:go-to:${paginator.id}`}
+                    placeholder="Jump to category"
+                    disabled={paginator.isDestroyed}
+                >
+                    {pages.map((p, i) => (
+                        <StringOption label={formatCategory(p)} value={String(i)} />
+                    ))}
                 </StringSelect>
             </ActionRow>
         </>
     );
 }
 
-function renderTableOfContents(pages: string[], { prefix, commandName }: CommandContext, paginator: PaginatorCv2<FullCommand>) {
+function renderTableOfContents(
+    pages: string[],
+    { prefix, commandName }: CommandContext,
+    paginator: PaginatorCv2<FullCommand>
+) {
     const description = stripIndent`
         My ${Config.prefixes.length === 1 ? "prefix is" : "prefixes are"} ${Config.prefixes.map(toInlineCode).join(", ")}.
         Use \`${prefix}${commandName} <command>\` for more information on a specific command!
@@ -67,7 +83,12 @@ function renderTableOfContents(pages: string[], { prefix, commandName }: Command
     );
 }
 
-function renderHelpPage(Commands: FullCommand[], { prefix, commandName }: CommandContext, pages: string[], paginator: PaginatorCv2<FullCommand>) {
+function renderHelpPage(
+    Commands: FullCommand[],
+    { prefix, commandName }: CommandContext,
+    pages: string[],
+    paginator: PaginatorCv2<FullCommand>
+) {
     const longestNameLength = Commands.reduce((max, { name }) => Math.max(max, name.length), 0) + 1;
 
     const commandDescriptions = Commands.map(({ name, description }, i) => {
@@ -113,14 +134,13 @@ async function createCommandList(ctx: CommandContext) {
 function commandHelp(cmd: FullCommand, { prefix }: CommandContext) {
     const notes = stripIndent`
         ${cmd.ownerOnly ? "`👑` This command is owner-only" : ""}
-        ${cmd.permissions?.length
-            ? `\`🛠️\` Requires permissions: ${cmd.permissions.map(snakeToTitle).join(", ")}`
-            : ""
-        }
+        ${cmd.permissions?.length ? `\`🛠️\` Requires permissions: ${cmd.permissions.map(snakeToTitle).join(", ")}` : ""}
         ${cmd.guildOnly ? "`🏠` This command can only be used in servers" : ""}
-        ${cmd.allowedRoles
-            ? `\`🔨\` This command can only be used by roles: ${cmd.allowedRoles.map(role => `<@&${role}>`).join(", ")}`
-            : ""}
+        ${
+            cmd.allowedRoles
+                ? `\`🔨\` This command can only be used by roles: ${cmd.allowedRoles.map(role => `<@&${role}>`).join(", ")}`
+                : ""
+        }
     `;
 
     return (

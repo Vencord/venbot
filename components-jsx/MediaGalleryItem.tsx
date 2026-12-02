@@ -12,6 +12,6 @@ export function MediaGalleryItem({ url, description, spoiler }: MediaGalleryItem
     return {
         media: <MediaItem url={url} />,
         description,
-        spoiler,
+        spoiler
     };
 }

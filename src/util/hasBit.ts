@@ -4,4 +4,3 @@ export function isBitSet(num: bigint | number, bit: bigint | number) {
     // @ts-ignore
     return (num & bit) === bit;
 }
-

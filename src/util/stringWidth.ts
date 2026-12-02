@@ -16,12 +16,12 @@ export default function stringWidth(string: string) {
         const codePoint = character.codePointAt(0)!;
 
         // Ignore control characters
-        if (codePoint <= 0x1F || (codePoint >= 0x7F && codePoint <= 0x9F)) {
+        if (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)) {
             continue;
         }
 
         // Ignore combining characters
-        if (codePoint >= 0x300 && codePoint <= 0x36F) {
+        if (codePoint >= 0x300 && codePoint <= 0x36f) {
             continue;
         }
 

@@ -2,6 +2,7 @@ import { mkdirSync } from "fs";
 import { join } from "path";
 
 import { makeConstants } from "~/util/objects";
+
 import Config from "./config";
 
 export const VENCORD_SITE = "https://vencord.dev";
@@ -18,10 +19,7 @@ export const SUPPORT_ALLOWED_CHANNELS = [
     ...Config.channels.supportAllowedChannels
 ];
 
-export const REGULAR_ROLES = [
-    Config.roles.cotd,
-    Config.roles.legacyCotd
-];
+export const REGULAR_ROLES = [Config.roles.cotd, Config.roles.legacyCotd];
 
 export const MANAGEABLE_ROLES = [
     Config.roles.donor,
@@ -76,7 +74,7 @@ export const Emoji = makeConstants({
 
     Die: "🎲",
     Coin: "🪙",
-    Earth: "🌍",
+    Earth: "🌍"
 });
 
 export const ZWSP = "\u200B";
@@ -85,5 +83,5 @@ export const Colors = makeConstants({
     Pink: 0xffb3ba,
     Green: 0xbaffc9,
     Red: 0xff6961,
-    Banana: 0xffffba,
+    Banana: 0xffffba
 });

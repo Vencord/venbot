@@ -24,8 +24,9 @@ defineCommand({
 
         if (operation?.toLowerCase() === "list") {
             const mapping = Object.entries(BotState.stickies)
-                .map(([channelId, state]) =>
-                    `${state.enabled ? Emoji.GreenDot : Emoji.RedDot} <#${channelId}>: ${state.message}`
+                .map(
+                    ([channelId, state]) =>
+                        `${state.enabled ? Emoji.GreenDot : Emoji.RedDot} <#${channelId}>: ${state.message}`
                 )
                 .join("\n\n");
 
@@ -35,7 +36,9 @@ defineCommand({
         let state = BotState.stickies[msg.channelID];
         if (!state) {
             if (operation?.toLowerCase() !== "set") {
-                return reply(`No sticky found. Use ${toCodeblock(`${prefix}${commandName} set [message]`)} to create one`);
+                return reply(
+                    `No sticky found. Use ${toCodeblock(`${prefix}${commandName} set [message]`)} to create one`
+                );
             }
 
             state = BotState.stickies[msg.channelID] = {

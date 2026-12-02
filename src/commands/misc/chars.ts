@@ -5,14 +5,19 @@ let unicodeNameMap: Record<number, string> | undefined;
 
 async function requireMap() {
     if (!unicodeNameMap) {
-        const data = await fetch("https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt")
-            .then(res => res.text());
+        const data = await fetch("https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt").then(res =>
+            res.text()
+        );
 
         unicodeNameMap = Object.fromEntries(
-            data.trim().split("\n").map(line => {
-                const [code, name] = line.split(";");
-                return [parseInt(code, 16), name];
-            }));
+            data
+                .trim()
+                .split("\n")
+                .map(line => {
+                    const [code, name] = line.split(";");
+                    return [parseInt(code, 16), name];
+                })
+        );
     }
 
     return unicodeNameMap;
@@ -27,8 +32,7 @@ defineCommand({
     async execute({ msg, reply }, text) {
         text = text.replaceAll("\n", "") || msg.referencedMessage?.content!;
 
-        if (!text)
-            return reply("https://www.youtube.com/watch?v=hiRacdl02w4");
+        if (!text) return reply("https://www.youtube.com/watch?v=hiRacdl02w4");
 
         const map = await requireMap();
 
@@ -38,9 +42,8 @@ defineCommand({
             return `${i === 0 ? ZWSP : ""}\`\`${ZWSP} ${char} ${ZWSP}\`\` ${name || "?"}`;
         }).join("\n");
 
-        if (result.length > 2000)
-            result = "Result too long D:";
+        if (result.length > 2000) result = "Result too long D:";
 
         return reply(result);
-    },
+    }
 });

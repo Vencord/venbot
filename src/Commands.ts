@@ -1,11 +1,18 @@
 import CommandsMap from "__commands__";
-import { AnyTextableChannel, AnyTextableGuildChannel, CreateMessageOptions, DiscordRESTError, EditMessageOptions, Message, PermissionName } from "oceanic.js";
+import {
+    AnyTextableChannel,
+    AnyTextableGuildChannel,
+    CreateMessageOptions,
+    DiscordRESTError,
+    EditMessageOptions,
+    Message,
+    PermissionName
+} from "oceanic.js";
 
 import { Millis } from "~/constants";
 import { Deduper } from "~/util/Deduper";
 import { silently } from "~/util/functions";
 import { TTLMap } from "~/util/TTLMap";
-
 
 const PreviousCommandResponses = new TTLMap<string, string>(10 * Millis.MINUTE);
 
@@ -17,14 +24,13 @@ export class CommandContext<GuildOnly extends boolean = false> {
     constructor(
         readonly msg: GuildOnly extends true ? Message<AnyTextableGuildChannel> : Message<AnyTextableChannel>,
         readonly prefix: string,
-        readonly commandName: string,
+        readonly commandName: string
     ) {
         this.responseId = PreviousCommandResponses.get(msg.id);
     }
 
     private _normalizeOptions(opts: string | CommandReplyOptions): CommandReplyOptions {
-        if (typeof opts === "string")
-            opts = { content: opts };
+        if (typeof opts === "string") opts = { content: opts };
 
         // use empty values so if the edit has less fields than the original message, it doesn't keep the old values
         opts = {
@@ -34,7 +40,7 @@ export class CommandContext<GuildOnly extends boolean = false> {
             content: "",
             components: [],
             stickerIDs: [],
-            ...opts,
+            ...opts
         };
 
         return opts;
@@ -55,8 +61,7 @@ export class CommandContext<GuildOnly extends boolean = false> {
 
         const { responseId, msg } = this;
 
-        if (!responseId)
-            return this._createMessage(opts);
+        if (!responseId) return this._createMessage(opts);
 
         try {
             // oceanic's editMessage function mutates your input options, so clone it to prevent that from affecting the original options
@@ -64,15 +69,14 @@ export class CommandContext<GuildOnly extends boolean = false> {
 
             return await msg.client.rest.channels.editMessage(msg.channelID, responseId, { ...opts });
         } catch (e) {
-            if (!(e instanceof DiscordRESTError) || e.status !== 404)
-                throw e;
+            if (!(e instanceof DiscordRESTError) || e.status !== 404) throw e;
 
             this.responseId = undefined;
             return this._createMessage(opts);
         }
     };
 
-    reply = async (opts: string | EditMessageOptions & CreateMessageOptions) => {
+    reply = async (opts: string | (EditMessageOptions & CreateMessageOptions)) => {
         opts = this._normalizeOptions(opts);
 
         try {
@@ -85,7 +89,8 @@ export class CommandContext<GuildOnly extends boolean = false> {
                 }
             });
         } catch (err) {
-            if (err instanceof DiscordRESTError && err.message.includes("Unknown message")) { // user deleted the original message before bot could reply
+            if (err instanceof DiscordRESTError && err.message.includes("Unknown message")) {
+                // user deleted the original message before bot could reply
                 return this.createMessage(opts);
             }
 
@@ -104,7 +109,7 @@ export interface Command<GuildOnly extends boolean = false> {
     description: string;
     usage: string | null;
     guildOnly?: GuildOnly;
-    permissions?: Array<PermissionName>,
+    permissions?: Array<PermissionName>;
     ownerOnly?: boolean;
     allowedRoles?: string[];
     enabled?: boolean;
@@ -123,13 +128,12 @@ export const Commands: Record<string, FullCommand> = Object.create(null);
 let currentCategory = "";
 
 function addCommand(name: string, cmd: FullCommand) {
-    if (Commands[name])
-        throw new Error(`Command ${name} already exists`);
+    if (Commands[name]) throw new Error(`Command ${name} already exists`);
 
     Commands[name] = cmd;
 }
 
-export function defineCommand<C extends Command<true>>(c: C & { guildOnly: true; }): void;
+export function defineCommand<C extends Command<true>>(c: C & { guildOnly: true }): void;
 export function defineCommand<C extends Command<false>>(c: C): void;
 export function defineCommand<C extends Command<boolean>>(c: C): void {
     const cmd = c as any as FullCommand;

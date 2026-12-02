@@ -40,8 +40,7 @@ export class Deduper<T> extends Set<T> {
     }
 
     public clear() {
-        for (const timeoutId of this._timers.values())
-            clearTimeout(timeoutId);
+        for (const timeoutId of this._timers.values()) clearTimeout(timeoutId);
 
         this._timers.clear();
         return super.clear();

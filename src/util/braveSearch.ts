@@ -39,14 +39,18 @@ export async function searchBrave(query: unknown) {
     }).toString();
 
     try {
-        const response = await doFetch(url, {
-            headers: {
-                "Accept": "application/json",
-                "X-Subscription-Token": apiKey
+        const response = await doFetch(
+            url,
+            {
+                headers: {
+                    Accept: "application/json",
+                    "X-Subscription-Token": apiKey
+                },
+                redirect: "error",
+                signal: AbortSignal.timeout(5 * Millis.SECOND)
             },
-            redirect: "error",
-            signal: AbortSignal.timeout(5 * Millis.SECOND)
-        }, { retryCount: 0 });
+            { retryCount: 0 }
+        );
         const data: {
             grounding?: { generic?: Array<{ title: string; url: string; snippets: string[] }> };
         } = await response.json();

@@ -1,13 +1,13 @@
 allowBuilds:
-  '@google/genai': false
-  better-sqlite3: true
-  esbuild: true
-  protobufjs: false
-  tesseract.js: true
+    "@google/genai": false
+    better-sqlite3: true
+    esbuild: true
+    protobufjs: false
+    tesseract.js: true
 onlyBuiltDependencies:
-  - better-sqlite3
-  - canvas
-  - esbuild
-  - tesseract.js
+    - better-sqlite3
+    - canvas
+    - esbuild
+    - tesseract.js
 patchedDependencies:
-  oceanic.js: patches/oceanic.js.patch
+    oceanic.js: patches/oceanic.js.patch

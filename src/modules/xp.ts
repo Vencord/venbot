@@ -1,4 +1,5 @@
 import type { Message, User } from "oceanic.js";
+
 import Config from "~/config";
 import { Millis } from "~/constants";
 import { db } from "~/db";
@@ -22,10 +23,7 @@ export function getXpForMessage(message: Message) {
 }
 
 export async function getXpForUser(user: User) {
-    return await db.selectFrom("xp")
-        .selectAll()
-        .where("userId", "=", user.id)
-        .executeTakeFirst() ?? { xp: 0 };
+    return (await db.selectFrom("xp").selectAll().where("userId", "=", user.id).executeTakeFirst()) ?? { xp: 0 };
 }
 
 export async function addXpForUser(user: User, xp: number): Promise<number> {
@@ -33,12 +31,12 @@ export async function addXpForUser(user: User, xp: number): Promise<number> {
         .insertInto("xp")
         .values({
             userId: user.id,
-            xp,
+            xp
         })
         .onConflict(oc =>
             oc.column("userId").doUpdateSet({
-                xp: eb => eb("xp.xp", "+", xp),
-            }),
+                xp: eb => eb("xp.xp", "+", xp)
+            })
         )
         .returning("xp")
         .executeTakeFirstOrThrow();

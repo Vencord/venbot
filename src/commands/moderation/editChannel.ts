@@ -12,14 +12,12 @@ defineCommand({
     allowedRoles: [Config.roles.mod],
     rawContent: true,
     async execute({ msg, react }, value) {
-        if (!value)
-            return reply(msg, "What's the new name?");
+        if (!value) return reply(msg, "What's the new name?");
 
-        msg.channel.edit({ name: value })
-            .then(
-                () => react(Emoji.CheckMark),
-                () => react(Emoji.X)
-            );
+        msg.channel.edit({ name: value }).then(
+            () => react(Emoji.CheckMark),
+            () => react(Emoji.X)
+        );
     }
 });
 
@@ -32,13 +30,11 @@ defineCommand({
     allowedRoles: [Config.roles.mod],
     rawContent: true,
     async execute({ msg, react, reply }, value) {
-        if (!value)
-            return reply("Did you forget the topic or something?");
+        if (!value) return reply("Did you forget the topic or something?");
 
-        await msg.channel.edit({ topic: value })
-            .then(
-                () => react(Emoji.CheckMark),
-                () => react(Emoji.X)
-            );
+        await msg.channel.edit({ topic: value }).then(
+            () => react(Emoji.CheckMark),
+            () => react(Emoji.X)
+        );
     }
 });

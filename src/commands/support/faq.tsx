@@ -1,5 +1,20 @@
-import { CreateMessageOptions, GuildComponentSelectMenuInteraction, InteractionTypes, MessageFlags, SeparatorSpacingSize, User } from "oceanic.js";
-import { ActionRow, ComponentMessage, Container, Separator, StringOption, StringSelect, TextDisplay } from "~components";
+import {
+    CreateMessageOptions,
+    GuildComponentSelectMenuInteraction,
+    InteractionTypes,
+    MessageFlags,
+    SeparatorSpacingSize,
+    User
+} from "oceanic.js";
+import {
+    ActionRow,
+    ComponentMessage,
+    Container,
+    Separator,
+    StringOption,
+    StringSelect,
+    TextDisplay
+} from "~components";
 
 import { defineCommand } from "~/Commands";
 import { Emoji, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
@@ -42,10 +57,7 @@ defineCommand({
             if (!isNaN(idx)) return faq[idx - 1];
 
             query = query.toLowerCase();
-            return faq.find(f =>
-                f.tags.includes(query) ||
-                f.question.toLowerCase().includes(query)
-            );
+            return faq.find(f => f.tags.includes(query) || f.question.toLowerCase().includes(query));
         });
 
         if (match) {
@@ -60,20 +72,15 @@ defineCommand({
             );
         }
 
-        const paginator = new PaginatorCv2<Faq>(
-            "FAQ Tags",
-            faq,
-            1,
-            async ([data], page) => {
-                return (
-                    <TextDisplay>
-                        {data.answer}
-                        <br />
-                        -# Tags: {data.tags.map(toInlineCode).join(", ")}
-                    </TextDisplay>
-                );
-            }
-        );
+        const paginator = new PaginatorCv2<Faq>("FAQ Tags", faq, 1, async ([data], page) => {
+            return (
+                <TextDisplay>
+                    {data.answer}
+                    <br />
+                    -# Tags: {data.tags.map(toInlineCode).join(", ")}
+                </TextDisplay>
+            );
+        });
         paginator.getTitle = page => faq[page].question;
         paginator.renderTableOfContents = async pageCount => {
             return (
@@ -81,14 +88,17 @@ defineCommand({
                     <TextDisplay>{faq.map((faq, i) => `${i + 1}. ${faq.question}`).join("\n")}</TextDisplay>
                     <ActionRow>
                         <StringSelect customID={`faq:select:${paginator.id}`} placeholder="Select a question">
-                            {faq.map((faq, idx) => <StringOption label={faq.question} value={String(idx)} />)}
+                            {faq.map((faq, idx) => (
+                                <StringOption label={faq.question} value={String(idx)} />
+                            ))}
                         </StringSelect>
                     </ActionRow>
-                </>);
+                </>
+            );
         };
 
         await paginator.create(msg);
-    },
+    }
 });
 
 handleInteraction({

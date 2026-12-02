@@ -1,9 +1,9 @@
 import { MessageFlags } from "oceanic.js";
-
-import { registerChatInputCommand } from "~/SlashCommands";
+import { CommandAttachmentOption, CommandStringOption, CommandUserOption } from "~components";
 
 import Config from "~/config";
-import { CommandAttachmentOption, CommandStringOption, CommandUserOption } from "~components";
+import { registerChatInputCommand } from "~/SlashCommands";
+
 import { PROD } from "../../constants";
 import { fetchBuffer } from "../../util/fetch";
 
@@ -15,13 +15,15 @@ registerChatInputCommand(
         name: Name,
         description,
         defaultMemberPermissions: "0",
-        options: <>
-            <CommandUserOption name="user" required />
-            <CommandStringOption name="name" required />
-            <CommandStringOption name="color" />
-            <CommandStringOption name="icon-url" />
-            <CommandAttachmentOption name="icon" />
-        </>
+        options: (
+            <>
+                <CommandUserOption name="user" required />
+                <CommandStringOption name="name" required />
+                <CommandStringOption name="color" />
+                <CommandStringOption name="icon-url" />
+                <CommandAttachmentOption name="icon" />
+            </>
+        )
     },
     {
         guildOnly: true,
@@ -57,14 +59,12 @@ registerChatInputCommand(
                 });
             }
 
-            const iconBuf = !iconUrl
-                ? undefined
-                : await fetchBuffer(iconUrl);
+            const iconBuf = !iconUrl ? undefined : await fetchBuffer(iconUrl);
 
             const role = await i.guild.createRole({
                 name,
                 colors: {
-                    primaryColor: parseInt(color, 16),
+                    primaryColor: parseInt(color, 16)
                 },
                 icon: iconBuf,
                 hoist: false,
@@ -73,10 +73,12 @@ registerChatInputCommand(
                 permissions: "0"
             });
 
-            await i.guild.editRolePositions([{
-                id: role.id,
-                position: donorRole.position + 1
-            }]);
+            await i.guild.editRolePositions([
+                {
+                    id: role.id,
+                    position: donorRole.position + 1
+                }
+            ]);
 
             await i.guild.addMemberRole(user.id, role.id, "Custom Donor Role");
             await i.guild.addMemberRole(user.id, Config.roles.donor, "Donor Role");

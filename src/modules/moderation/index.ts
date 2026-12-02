@@ -1,7 +1,9 @@
 import { Message, MessageTypes } from "oceanic.js";
+
 import { sendDm } from "~/util/discord";
 import { silently } from "~/util/functions";
 import { isTruthy } from "~/util/guards";
+
 import { moderateImageHosts } from "./imageHosts";
 import { moderateInvites } from "./invites";
 import { moderateMultiChannelSpam } from "./multiChannelSpam";
@@ -32,7 +34,7 @@ const makeSnippetChannelRules = (language?: string) => (m: Message) => {
 const ChannelRules: Record<string, (m: Message) => string | void> = {
     "1028106818368589824": makeSnippetChannelRules("css"),
     "1028106792737185842": makeSnippetChannelRules("js"),
-    "1102784112584040479": makeSnippetChannelRules(),
+    "1102784112584040479": makeSnippetChannelRules()
 };
 
 export async function moderateMessage(msg: Message, isEdit: boolean) {
@@ -41,8 +43,7 @@ export async function moderateMessage(msg: Message, isEdit: boolean) {
     if (!msg.channel.permissionsOf(msg.client.user.id).has("MANAGE_MESSAGES")) return;
 
     // FIXME: make this less bad
-    if (msg.messageSnapshots?.length)
-        msg.content = msg.messageSnapshots[0].message?.content || msg.content;
+    if (msg.messageSnapshots?.length) msg.content = msg.messageSnapshots[0].message?.content || msg.content;
 
     const warnText = ChannelRules[msg.channel.id]?.(msg);
     if (warnText !== void 0) {

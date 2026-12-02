@@ -1,25 +1,24 @@
 import { spawn } from "child_process";
+
 import { AnyTextableGuildChannel, Message } from "oceanic.js";
+
 import Config from "~/config";
 import { Millis } from "~/constants";
 import { softBan } from "~/util/discord";
 import { checkPromise, silently } from "~/util/functions";
 import { logAutoModAction } from "~/util/logAction";
 import { until } from "~/util/time";
+
 import { makeEmbedForMessage } from "./utils";
 
-const inviteRe = /discord(?:(?:app)?\.com\/invite|\.gg)\/([a-z0-9-]+)/ig;
-const allowedGuilds = new Set([
-    Config.homeGuildId,
-    ...Config.moderation.inviteAllowedGuilds
-]);
+const inviteRe = /discord(?:(?:app)?\.com\/invite|\.gg)\/([a-z0-9-]+)/gi;
+const allowedGuilds = new Set([Config.homeGuildId, ...Config.moderation.inviteAllowedGuilds]);
 
 async function getInviteImage(code: string) {
     const res = await fetch(`https://invidget.switchblade.xyz/${code}`);
     if (!res.ok) return null;
 
-    const svgText = await res.text()
-        .then(text => text.replace("image/jpg", "image/jpeg")); // https://github.com/SwitchbladeBot/invidget/pull/82
+    const svgText = await res.text().then(text => text.replace("image/jpg", "image/jpeg")); // https://github.com/SwitchbladeBot/invidget/pull/82
 
     return new Promise<Buffer>((resolve, reject) => {
         const chunks: Buffer[] = [];
@@ -28,9 +27,7 @@ async function getInviteImage(code: string) {
 
         proc.stdout.on("data", chunk => chunks.push(chunk));
         proc.on("close", code =>
-            code === 0
-                ? resolve(Buffer.concat(chunks))
-                : reject(new Error(`rsvg-convert exited with code ${code}`))
+            code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`rsvg-convert exited with code ${code}`))
         );
         proc.on("error", reject);
 
@@ -49,18 +46,27 @@ export async function moderateInvites(msg: Message<AnyTextableGuildChannel>) {
 
             let didKick = false;
             if (msg.channelID === "1039585467584229479") {
-                didKick = await checkPromise(softBan(msg.member!, 1 * Millis.DAY, "Posted an invite in moderator-only (likely scam)"));
+                didKick = await checkPromise(
+                    softBan(msg.member!, 1 * Millis.DAY, "Posted an invite in moderator-only (likely scam)")
+                );
             } else {
-                await silently(msg.guild.editMember(msg.author.id, { communicationDisabledUntil: until(5 * Millis.MINUTE), reason: "invite" }));
+                await silently(
+                    msg.guild.editMember(msg.author.id, {
+                        communicationDisabledUntil: until(5 * Millis.MINUTE),
+                        reason: "invite"
+                    })
+                );
             }
 
             const inviteImage = await getInviteImage(code);
             logAutoModAction({
                 content: `${msg.author.mention} posted an invite to ${inviteData.guild.name} in ${msg.channel!.mention}${didKick ? " and has been kicked" : ""}`,
-                embeds: [{
-                    ...makeEmbedForMessage(msg),
-                    image: inviteImage ? { url: "attachment://invite.png" } : void 0
-                }],
+                embeds: [
+                    {
+                        ...makeEmbedForMessage(msg),
+                        image: inviteImage ? { url: "attachment://invite.png" } : void 0
+                    }
+                ],
                 files: inviteImage ? [{ name: "invite.png", contents: inviteImage }] : void 0
             });
 

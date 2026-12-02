@@ -1,4 +1,5 @@
 import { Message, MessageFlags } from "oceanic.js";
+
 import { AutoResponseContentType } from "~/db";
 import { resolveAutoResponse } from "~/modules/autoResponses";
 import { registerMessageCommand } from "~/SlashCommands";
@@ -13,8 +14,7 @@ registerMessageCommand({
 
         const flags = MessageFlags.EPHEMERAL;
 
-        if (!msg.attachments.size)
-            return interaction.reply({ content: "No attachments found.", flags });
+        if (!msg.attachments.size) return interaction.reply({ content: "No attachments found.", flags });
 
         await interaction.defer(flags);
 
@@ -24,8 +24,7 @@ registerMessageCommand({
         const autoResponse = resolveAutoResponse(text, AutoResponseContentType.IMAGES);
 
         let content = `## Extracted text\n${toCodeblock(text)}`;
-        if (autoResponse)
-            content += `\n## Auto-response\n${toCodeblock(autoResponse.response)}`;
+        if (autoResponse) content += `\n## Auto-response\n${toCodeblock(autoResponse.response)}`;
 
         return interaction.reply({ content, flags });
     }

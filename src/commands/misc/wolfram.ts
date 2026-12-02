@@ -10,10 +10,12 @@ defineCommand({
     usage: "<query>",
     rawContent: true,
     async execute({ reply }, input) {
-        const url = "https://api.wolframalpha.com/v1/result?" + new URLSearchParams({
-            i: input,
-            appid: Config.wolfram.appId,
-        });
+        const url =
+            "https://api.wolframalpha.com/v1/result?" +
+            new URLSearchParams({
+                i: input,
+                appid: Config.wolfram.appId
+            });
 
         let result = await fetch(url)
             .then(res => res.text())
@@ -25,13 +27,15 @@ defineCommand({
         }
 
         return reply({
-            embeds: [{
-                author: {
-                    name: input,
-                    iconURL: "https://www.google.com/s2/favicons?domain=www.wolframalpha.com&sz=128",
-                },
-                description: toCodeblock(result),
-            }],
+            embeds: [
+                {
+                    author: {
+                        name: input,
+                        iconURL: "https://www.google.com/s2/favicons?domain=www.wolframalpha.com&sz=128"
+                    },
+                    description: toCodeblock(result)
+                }
+            ]
         });
     }
 });

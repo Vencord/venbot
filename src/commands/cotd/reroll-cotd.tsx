@@ -1,4 +1,13 @@
 import { ButtonStyles, CreateMessageOptions, EditMessageOptions, User } from "oceanic.js";
+import {
+    ActionRow,
+    Button,
+    ComponentMessage,
+    Container,
+    MediaGallery,
+    MediaGalleryItem,
+    TextDisplay
+} from "~components";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
@@ -6,7 +15,6 @@ import { Emoji } from "~/constants";
 import { drawBlobCatCozy, rerollCotd } from "~/modules/regularCotd";
 import { handleComponentInteraction } from "~/SlashCommands";
 import { toHexColorString } from "~/util/text";
-import { ActionRow, Button, ComponentMessage, Container, MediaGallery, MediaGalleryItem, TextDisplay } from "~components";
 
 async function reroll(hex?: string, interactionUser?: User): Promise<CreateMessageOptions & EditMessageOptions> {
     const color = await rerollCotd(hex);
@@ -15,17 +23,26 @@ async function reroll(hex?: string, interactionUser?: User): Promise<CreateMessa
     return (
         // Passing empty attachments is a workaround for https://github.com/discord/discord-api-docs/issues/7529
         // FIXME: remove this when Discord fixes the issue
-        <ComponentMessage attachments={[]} files={[{
-            name: "blobcatcozy.png",
-            contents: image
-        }]}>
+        <ComponentMessage
+            attachments={[]}
+            files={[
+                {
+                    name: "blobcatcozy.png",
+                    contents: image
+                }
+            ]}
+        >
             <Container accentColor={parseInt(color.slice(1), 16)}>
                 <TextDisplay>### New cozy of the day: {color}</TextDisplay>
                 <MediaGallery>
                     <MediaGalleryItem url="attachment://blobcatcozy.png" />
                 </MediaGallery>
 
-                {interactionUser && <TextDisplay>-# Last rerolled {`<t:${Math.round(Date.now() / 1000)}>`} by {interactionUser.mention}</TextDisplay>}
+                {interactionUser && (
+                    <TextDisplay>
+                        -# Last rerolled {`<t:${Math.round(Date.now() / 1000)}>`} by {interactionUser.mention}
+                    </TextDisplay>
+                )}
 
                 <ActionRow>
                     <Button
@@ -73,5 +90,5 @@ handleComponentInteraction({
     async handle(interaction) {
         const result = await reroll(undefined, interaction.user);
         await interaction.editParent(result);
-    },
+    }
 });

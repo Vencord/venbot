@@ -1,11 +1,12 @@
-import { Canvas, createCanvas, Image, ImageData, loadImage } from "@napi-rs/canvas";
 import { readdirSync } from "fs";
 import { readFile } from "fs/promises";
+import { join } from "path";
+import { format } from "util";
+
+import { Canvas, createCanvas, Image, ImageData, loadImage } from "@napi-rs/canvas";
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
 import { decompressFrames, parseGIF } from "gifuct-js";
 import { Member, User } from "oceanic.js";
-import { join } from "path";
-import { format } from "util";
 
 import { defineCommand } from "~/Commands";
 import { ASSET_DIR } from "~/constants";
@@ -31,7 +32,9 @@ async function loadTemplate(name: string) {
         const dir = join(templateDir, name);
 
         const config: TemplateConfig = JSON.parse(await readFile(join(dir, "config.json"), "utf-8"));
-        const frames = await Promise.all(Array.from({ length: config.frames }, (_, i) => loadImage(join(dir, `frame-${i}.png`))));
+        const frames = await Promise.all(
+            Array.from({ length: config.frames }, (_, i) => loadImage(join(dir, `frame-${i}.png`)))
+        );
         template = { config, frames };
         templateCache.set(name, template);
     }
@@ -41,7 +44,7 @@ async function loadTemplate(name: string) {
 
 type AvatarFrameProvider = {
     frames: number;
-    getFrame(index: number): { frame: Image | Canvas, delay: number; };
+    getFrame(index: number): { frame: Image | Canvas; delay: number };
 };
 
 export async function makeGifProvider(buf: ArrayBuffer, isGif: boolean): Promise<AvatarFrameProvider> {
@@ -77,12 +80,7 @@ export async function makeGifProvider(buf: ArrayBuffer, isGif: boolean): Promise
             if (index > 0) {
                 const prevFrame = frames[(index - 1) % frames.length];
                 if (prevFrame.disposalType === 2) {
-                    ctx.clearRect(
-                        prevFrame.dims.left,
-                        prevFrame.dims.top,
-                        prevFrame.dims.width,
-                        prevFrame.dims.height
-                    );
+                    ctx.clearRect(prevFrame.dims.left, prevFrame.dims.top, prevFrame.dims.width, prevFrame.dims.height);
                 } else if (prevFrame.disposalType === 3 && snapshot) {
                     ctx.putImageData(snapshot, 0, 0);
                 }
@@ -144,22 +142,25 @@ defineCommand({
         const user = await resolveUser(userResolvable);
         if (!user) return reply("Unknown user");
 
-        const memberOrUser = msg.guild
-            ? await msg.guild.getMember(user.id).catch(() => user)
-            : user;
+        const memberOrUser = msg.guild ? await msg.guild.getMember(user.id).catch(() => user) : user;
 
         const avatarProvider = await makeAvatarProvider(memberOrUser);
 
         if (templateName === "jumpscare") {
             return reply({
-                files: [{
-                    name: `${user.username} jumpscare.gif`,
-                    contents: generateJumpscare(avatarProvider, reverse) as Buffer
-                }]
+                files: [
+                    {
+                        name: `${user.username} jumpscare.gif`,
+                        contents: generateJumpscare(avatarProvider, reverse) as Buffer
+                    }
+                ]
             });
         }
 
-        const { config: { width, height, avatarLocation, delay, filename }, frames } = await loadTemplate(templateName);
+        const {
+            config: { width, height, avatarLocation, delay, filename },
+            frames
+        } = await loadTemplate(templateName);
 
         const gif = GIFEncoder();
         const canvas = createCanvas(width, height);
@@ -167,7 +168,13 @@ defineCommand({
 
         function processFrame(img: Image, avatarIdx: number) {
             ctx.drawImage(img, 0, 0, width, height);
-            ctx.drawImage(avatarProvider.getFrame(avatarIdx).frame, avatarLocation.x, avatarLocation.y, avatarLocation.width, avatarLocation.height);
+            ctx.drawImage(
+                avatarProvider.getFrame(avatarIdx).frame,
+                avatarLocation.x,
+                avatarLocation.y,
+                avatarLocation.width,
+                avatarLocation.height
+            );
 
             const { data } = ctx.getImageData(0, 0, width, height);
 
@@ -189,7 +196,9 @@ defineCommand({
 
         gif.finish();
 
-        return reply({ files: [{ name: format(filename, user.username) + ".gif", contents: gif.bytesView() as Buffer }] });
+        return reply({
+            files: [{ name: format(filename, user.username) + ".gif", contents: gif.bytesView() as Buffer }]
+        });
     }
 });
 

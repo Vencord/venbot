@@ -1,4 +1,5 @@
 import { readFile } from "fs/promises";
+
 import { CreateMessageOptions, Message, TextChannel } from "oceanic.js";
 
 import Config from "~/config";
@@ -6,14 +7,17 @@ import { formatTable, toCodeblock } from "~/util/text";
 import { Vaius } from "~/Vaius";
 
 interface Leaderboard {
-    members: Record<string, {
-        id: number,
-        name: string,
-        stars: number,
-        global_score: number,
-        local_score: number;
-        last_star_ts: number;
-    }>;
+    members: Record<
+        string,
+        {
+            id: number;
+            name: string;
+            stars: number;
+            global_score: number;
+            local_score: number;
+            last_star_ts: number;
+        }
+    >;
 }
 
 const { channelId, cookie, enabled, leaderboardUrl } = Config.adventOfCode;
@@ -21,24 +25,25 @@ const { channelId, cookie, enabled, leaderboardUrl } = Config.adventOfCode;
 let lastMessage: Message;
 
 async function fetchLeaderboard() {
-    const data = process.env.NODE_ENV === "production"
-        ? await fetch(leaderboardUrl + ".json", {
-            method: "GET",
-            headers: new Headers({
-                cookie: cookie,
-                "User-Agent": "Venbot Discord Bot (https://github.com/Vencord/venbot) <vendicated+aoc@riseup.net>",
-                "Accept": "application/json"
-            })
-        }).then(res => {
-            if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-            return res.json() as Promise<Leaderboard>;
-        })
-        : await readFile("./data.json", "utf8").then(JSON.parse) as Leaderboard;
+    const data =
+        process.env.NODE_ENV === "production"
+            ? await fetch(leaderboardUrl + ".json", {
+                  method: "GET",
+                  headers: new Headers({
+                      cookie: cookie,
+                      "User-Agent":
+                          "Venbot Discord Bot (https://github.com/Vencord/venbot) <vendicated+aoc@riseup.net>",
+                      Accept: "application/json"
+                  })
+              }).then(res => {
+                  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+                  return res.json() as Promise<Leaderboard>;
+              })
+            : ((await readFile("./data.json", "utf8").then(JSON.parse)) as Leaderboard);
 
-    return Object.values(data.members)
-        .sort((a, b) =>
-            (b.stars - a.stars) || (b.local_score - a.local_score) || (b.global_score - a.global_score)
-        );
+    return Object.values(data.members).sort(
+        (a, b) => b.stars - a.stars || b.local_score - a.local_score || b.global_score - a.global_score
+    );
 }
 
 async function postMessage() {
@@ -60,21 +65,22 @@ async function postMessage() {
             `(${u.local_score}P)`
         ]);
 
-
     const content =
-        `Last Submission: <t:${lastStarTs}> by ${lastStarUser}\n`
-        + `Last Updated: <t:${Math.floor(Date.now() / 1000)}>\n`
-        + toCodeblock(formatTable(rows));
+        `Last Submission: <t:${lastStarTs}> by ${lastStarUser}\n` +
+        `Last Updated: <t:${Math.floor(Date.now() / 1000)}>\n` +
+        toCodeblock(formatTable(rows));
 
     const options = {
-        embeds: [{
-            author: {
-                name: "Advent of Code Leaderboard",
-                iconURL: "https://adventofcode.com/favicon.png",
-                url: leaderboardUrl
-            },
-            description: content
-        }]
+        embeds: [
+            {
+                author: {
+                    name: "Advent of Code Leaderboard",
+                    iconURL: "https://adventofcode.com/favicon.png",
+                    url: leaderboardUrl
+                },
+                description: content
+            }
+        ]
     } satisfies CreateMessageOptions;
 
     if (!lastMessage) {
@@ -82,8 +88,7 @@ async function postMessage() {
         return;
     }
 
-    if (lastMessage.embeds[0].description !== content)
-        lastMessage = await lastMessage.edit(options);
+    if (lastMessage.embeds[0].description !== content) lastMessage = await lastMessage.edit(options);
 }
 
 if (enabled) {

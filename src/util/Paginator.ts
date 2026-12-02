@@ -1,11 +1,22 @@
-import { ButtonStyles, ComponentTypes, CreateMessageOptions, EmbedOptions, GuildComponentSelectMenuInteraction, InteractionTypes, Message, MessageFlags, TextInputStyles } from "oceanic.js";
+import { randomUUID } from "crypto";
+
+import {
+    ButtonStyles,
+    ComponentTypes,
+    CreateMessageOptions,
+    EmbedOptions,
+    GuildComponentSelectMenuInteraction,
+    InteractionTypes,
+    Message,
+    MessageFlags,
+    TextInputStyles
+} from "oceanic.js";
 
 import { Emoji, Millis } from "~/constants";
+import { getEmojiData } from "~/modules/emojiManager";
 import { handleInteraction } from "~/SlashCommands";
 import { silently } from "~/util/functions";
 
-import { randomUUID } from "crypto";
-import { getEmojiData } from "~/modules/emojiManager";
 import { reply } from "./discord";
 import { Promiseable } from "./types";
 
@@ -41,8 +52,7 @@ export class Paginator<T> implements BasePaginator {
         readonly renderPage: (data: T[], page: number) => Promiseable<string | Omit<EmbedOptions, "footer">>,
         readonly footerExtra?: string
     ) {
-        if (!data.length)
-            throw new Error("Paginator data cannot be empty.");
+        if (!data.length) throw new Error("Paginator data cannot be empty.");
 
         this.totalPages = Math.ceil(data.length / pageSize);
     }
@@ -113,46 +123,48 @@ export class Paginator<T> implements BasePaginator {
 
         return {
             embeds: [await this.buildEmbed(page)],
-            components: [{
-                type: ComponentTypes.ACTION_ROW,
-                components: [
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `paginator:first:${id}`,
-                        style: ButtonStyles.SECONDARY,
-                        emoji: getEmojiData("nav_first_page"),
-                        disabled: isFirstPage,
-                    },
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `paginator:prev:${id}`,
-                        style: ButtonStyles.SECONDARY,
-                        emoji: getEmojiData("nav_chevron_left"),
-                        disabled: isFirstPage,
-                    },
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `paginator:go-to-modal:${id}`,
-                        style: ButtonStyles.SECONDARY,
-                        emoji: getEmojiData("nav_dots"),
-                        disabled: totalPages === 1,
-                    },
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `paginator:next:${id}`,
-                        style: ButtonStyles.SECONDARY,
-                        emoji: getEmojiData("nav_chevron_right"),
-                        disabled: isLastPage,
-                    },
-                    {
-                        type: ComponentTypes.BUTTON,
-                        customID: `paginator:last:${id}`,
-                        style: ButtonStyles.SECONDARY,
-                        emoji: getEmojiData("nav_last_page"),
-                        disabled: isLastPage,
-                    }
-                ]
-            }]
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `paginator:first:${id}`,
+                            style: ButtonStyles.SECONDARY,
+                            emoji: getEmojiData("nav_first_page"),
+                            disabled: isFirstPage
+                        },
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `paginator:prev:${id}`,
+                            style: ButtonStyles.SECONDARY,
+                            emoji: getEmojiData("nav_chevron_left"),
+                            disabled: isFirstPage
+                        },
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `paginator:go-to-modal:${id}`,
+                            style: ButtonStyles.SECONDARY,
+                            emoji: getEmojiData("nav_dots"),
+                            disabled: totalPages === 1
+                        },
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `paginator:next:${id}`,
+                            style: ButtonStyles.SECONDARY,
+                            emoji: getEmojiData("nav_chevron_right"),
+                            disabled: isLastPage
+                        },
+                        {
+                            type: ComponentTypes.BUTTON,
+                            customID: `paginator:last:${id}`,
+                            style: ButtonStyles.SECONDARY,
+                            emoji: getEmojiData("nav_last_page"),
+                            disabled: isLastPage
+                        }
+                    ]
+                }
+            ]
         } satisfies CreateMessageOptions;
     }
 
@@ -173,21 +185,16 @@ export class Paginator<T> implements BasePaginator {
         const baseEmbed: EmbedOptions = {
             title: this.getTitle(page),
             footer: {
-                text: footerText,
+                text: footerText
             }
         };
 
-        return typeof data === "string"
-            ? { ...baseEmbed, description: data }
-            : { ...baseEmbed, ...data };
+        return typeof data === "string" ? { ...baseEmbed, description: data } : { ...baseEmbed, ...data };
     }
 
     private startTimeout() {
         clearTimeout(this._timeout);
-        this._timeout = setTimeout(
-            () => this.destroy(),
-            5 * Millis.MINUTE
-        );
+        this._timeout = setTimeout(() => this.destroy(), 5 * Millis.MINUTE);
     }
 }
 
@@ -206,8 +213,7 @@ handleInteraction({
                 flags: MessageFlags.EPHEMERAL
             });
 
-        if (action !== "go-to-modal")
-            await interaction.deferUpdate();
+        if (action !== "go-to-modal") await interaction.deferUpdate();
 
         switch (action) {
             case "first":
@@ -232,18 +238,22 @@ handleInteraction({
                 await interaction.createModal({
                     title: "Go To Page",
                     customID: `paginator:go-to-modal-submit:${id}`,
-                    components: [{
-                        type: ComponentTypes.ACTION_ROW,
-                        components: [{
-                            type: ComponentTypes.TEXT_INPUT,
-                            label: "Page Number",
-                            customID: "page",
-                            placeholder: "1",
-                            style: TextInputStyles.SHORT,
-                            required: true,
-                            maxLength: 4
-                        }]
-                    }]
+                    components: [
+                        {
+                            type: ComponentTypes.ACTION_ROW,
+                            components: [
+                                {
+                                    type: ComponentTypes.TEXT_INPUT,
+                                    label: "Page Number",
+                                    customID: "page",
+                                    placeholder: "1",
+                                    style: TextInputStyles.SHORT,
+                                    required: true,
+                                    maxLength: 4
+                                }
+                            ]
+                        }
+                    ]
                 });
                 break;
         }

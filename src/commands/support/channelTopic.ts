@@ -10,7 +10,9 @@ const ChannelTextAndEmoji = makeConstants({
     [ChannelTypes.GUILD_TEXT]: ["Topic for", "regular_channel"],
     [ChannelTypes.GUILD_FORUM]: ["Guidelines for", "forum_channel"],
     [ChannelTypes.GUILD_VOICE]: ["Status for", "voice_channel"],
-    get default() { return this[ChannelTypes.GUILD_TEXT]; },
+    get default() {
+        return this[ChannelTypes.GUILD_TEXT];
+    }
 });
 
 defineCommand({
@@ -20,20 +22,17 @@ defineCommand({
     usage: "[channel]",
     guildOnly: true,
     async execute({ msg, createMessage, react, reply }, channelId) {
-        const channel = channelId
-            ? msg.guild.channels.get(channelId.match(/\d+/)?.[0] || "")
-            : msg.channel;
+        const channel = channelId ? msg.guild.channels.get(channelId.match(/\d+/)?.[0] || "") : msg.channel;
 
         if (!channel) return react(Emoji.QuestionMark);
 
-        if (!channel.permissionsOf(msg.member).has("VIEW_CHANNEL"))
-            return react(Emoji.Anger);
+        if (!channel.permissionsOf(msg.member).has("VIEW_CHANNEL")) return react(Emoji.Anger);
 
-        const [topicText, emojiName] = ChannelTextAndEmoji[channel.type as keyof typeof ChannelTextAndEmoji] ?? ChannelTextAndEmoji.default;
+        const [topicText, emojiName] =
+            ChannelTextAndEmoji[channel.type as keyof typeof ChannelTextAndEmoji] ?? ChannelTextAndEmoji.default;
 
         const topic = ("topic" in channel && channel.topic) || ("status" in channel && channel.status);
-        if (!topic)
-            return reply("This channel has no topic");
+        if (!topic) return reply("This channel has no topic");
 
         let footer = "";
 
@@ -45,12 +44,14 @@ defineCommand({
 
         createMessage({
             content: `${topicText} ${channel.mention}`,
-            embeds: [{
-                title: `${getEmoji(emojiName)}  ${channel.name}`,
-                color: 0x2b2d31,
-                description: topic,
-                footer: { text: footer },
-            }],
+            embeds: [
+                {
+                    title: `${getEmoji(emojiName)}  ${channel.name}`,
+                    color: 0x2b2d31,
+                    description: topic,
+                    footer: { text: footer }
+                }
+            ],
             messageReference: { messageID: msg.referencedMessage?.id ?? msg.id },
             allowedMentions: { repliedUser: isReply }
         });

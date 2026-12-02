@@ -1,11 +1,19 @@
-import { ButtonStyles, CreateMessageOptions, Message, MessageComponent, MessageFlags, SeparatorSpacingSize } from "oceanic.js";
+import { randomUUID } from "crypto";
+
+import {
+    ButtonStyles,
+    CreateMessageOptions,
+    Message,
+    MessageComponent,
+    MessageFlags,
+    SeparatorSpacingSize
+} from "oceanic.js";
+import { ActionRow, Button, Container, Separator, TextDisplay } from "~components";
 
 import { Millis } from "~/constants";
+import { getEmojiData } from "~/modules/emojiManager";
 import { silently } from "~/util/functions";
 
-import { randomUUID } from "crypto";
-import { getEmojiData } from "~/modules/emojiManager";
-import { ActionRow, Button, Container, Separator, TextDisplay } from "~components";
 import { reply } from "./discord";
 import { BasePaginator, paginators } from "./Paginator";
 import { Promiseable } from "./types";
@@ -32,8 +40,7 @@ export class PaginatorCv2<T> implements BasePaginator {
         readonly renderPage: (data: T[], page: number) => Promiseable<string | MessageComponent[]>,
         readonly footerExtra?: string
     ) {
-        if (!data.length)
-            throw new Error("Paginator data cannot be empty.");
+        if (!data.length) throw new Error("Paginator data cannot be empty.");
 
         this.totalPages = Math.ceil(data.length / pageSize);
     }
@@ -82,8 +89,7 @@ export class PaginatorCv2<T> implements BasePaginator {
     }
 
     async navigateTo(page: number) {
-        if (this.renderTableOfContents)
-            page++;
+        if (this.renderTableOfContents) page++;
 
         return this._navigateTo(page);
     }
@@ -121,47 +127,51 @@ export class PaginatorCv2<T> implements BasePaginator {
 
         return {
             flags: MessageFlags.IS_COMPONENTS_V2,
-            components: <>
-                <Container accentColor={0x5865F2}>
-                    {body}
-                    {!noNav && <>
-                        <Separator spacing={SeparatorSpacingSize.LARGE} />
-                        <ActionRow>
-                            <Button
-                                customID={`paginator:first:${id}`}
-                                style={ButtonStyles.SECONDARY}
-                                emoji={getEmojiData("nav_first_page")}
-                                disabled={isFirstPage}
-                            />
-                            <Button
-                                customID={`paginator:prev:${id}`}
-                                style={ButtonStyles.SECONDARY}
-                                emoji={getEmojiData("nav_chevron_left")}
-                                disabled={isFirstPage}
-                            />
-                            <Button
-                                customID={`paginator:go-to-modal:${id}`}
-                                style={ButtonStyles.SECONDARY}
-                                emoji={getEmojiData("nav_dots")}
-                                disabled={totalPages === 1}
-                            />
-                            <Button
-                                customID={`paginator:next:${id}`}
-                                style={ButtonStyles.SECONDARY}
-                                emoji={getEmojiData("nav_chevron_right")}
-                                disabled={isLastPage}
-                            />
-                            <Button
-                                customID={`paginator:last:${id}`}
-                                style={ButtonStyles.SECONDARY}
-                                emoji={getEmojiData("nav_last_page")}
-                                disabled={isLastPage}
-                            />
-                        </ActionRow>
-                    </>}
-                    {footer}
-                </Container>
-            </>
+            components: (
+                <>
+                    <Container accentColor={0x5865f2}>
+                        {body}
+                        {!noNav && (
+                            <>
+                                <Separator spacing={SeparatorSpacingSize.LARGE} />
+                                <ActionRow>
+                                    <Button
+                                        customID={`paginator:first:${id}`}
+                                        style={ButtonStyles.SECONDARY}
+                                        emoji={getEmojiData("nav_first_page")}
+                                        disabled={isFirstPage}
+                                    />
+                                    <Button
+                                        customID={`paginator:prev:${id}`}
+                                        style={ButtonStyles.SECONDARY}
+                                        emoji={getEmojiData("nav_chevron_left")}
+                                        disabled={isFirstPage}
+                                    />
+                                    <Button
+                                        customID={`paginator:go-to-modal:${id}`}
+                                        style={ButtonStyles.SECONDARY}
+                                        emoji={getEmojiData("nav_dots")}
+                                        disabled={totalPages === 1}
+                                    />
+                                    <Button
+                                        customID={`paginator:next:${id}`}
+                                        style={ButtonStyles.SECONDARY}
+                                        emoji={getEmojiData("nav_chevron_right")}
+                                        disabled={isLastPage}
+                                    />
+                                    <Button
+                                        customID={`paginator:last:${id}`}
+                                        style={ButtonStyles.SECONDARY}
+                                        emoji={getEmojiData("nav_last_page")}
+                                        disabled={isLastPage}
+                                    />
+                                </ActionRow>
+                            </>
+                        )}
+                        {footer}
+                    </Container>
+                </>
+            )
         } satisfies CreateMessageOptions;
     }
 
@@ -174,43 +184,34 @@ export class PaginatorCv2<T> implements BasePaginator {
     private async buildComponents(page: number) {
         const isTableOfContents = !!this.renderTableOfContents && page === 0;
 
-        const actualPage = this.renderTableOfContents
-            ? page - 1
-            : page;
+        const actualPage = this.renderTableOfContents ? page - 1 : page;
 
-        let footerText = isTableOfContents
-            ? null
-            : `Page ${actualPage + 1}/${this.totalPages}`;
+        let footerText = isTableOfContents ? null : `Page ${actualPage + 1}/${this.totalPages}`;
 
         if (this.footerExtra) {
-            if (footerText)
-                footerText += `  •  ${this.footerExtra}`;
-            else
-                footerText = this.footerExtra;
+            if (footerText) footerText += `  •  ${this.footerExtra}`;
+            else footerText = this.footerExtra;
         }
 
         const data = isTableOfContents
             ? await this.renderTableOfContents!(this.totalPages)
             : await this.renderPage(this.getPageData(actualPage), actualPage);
 
-        const title = isTableOfContents
-            ? this.title
-            : this.getTitle(actualPage);
+        const title = isTableOfContents ? this.title : this.getTitle(actualPage);
 
         return {
-            body: <>
-                <TextDisplay># {title}</TextDisplay>
-                {typeof data === "string" ? <TextDisplay>{data}</TextDisplay> : data}
-            </>,
+            body: (
+                <>
+                    <TextDisplay># {title}</TextDisplay>
+                    {typeof data === "string" ? <TextDisplay>{data}</TextDisplay> : data}
+                </>
+            ),
             footer: footerText ? <TextDisplay>-# {footerText}</TextDisplay> : null
         };
     }
 
     private startTimeout() {
         clearTimeout(this._timeout);
-        this._timeout = setTimeout(
-            () => this.destroy(),
-            5 * Millis.MINUTE
-        );
+        this._timeout = setTimeout(() => this.destroy(), 5 * Millis.MINUTE);
     }
 }

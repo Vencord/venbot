@@ -1,4 +1,13 @@
 import { CreateMessageOptions, MessageFlags, SeparatorSpacingSize } from "oceanic.js";
+import {
+    CommandBooleanOption,
+    CommandStringOption,
+    ComponentMessage,
+    Container,
+    Separator,
+    TextDisplay
+} from "~components";
+
 import { Commands, defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Emoji } from "~/constants";
@@ -6,9 +15,12 @@ import { getEmoji } from "~/modules/emojiManager";
 import { registerChatInputCommand, registerMessageCommand } from "~/SlashCommands";
 import { formatLanguage, GoogleLanguageMap, Locale, translate } from "~/util/translate";
 import { Vaius } from "~/Vaius";
-import { CommandBooleanOption, CommandStringOption, ComponentMessage, Container, Separator, TextDisplay } from "~components";
 
-async function doTranslate(content: string, sourceLanguage: Locale, targetLanguage: Locale): Promise<CreateMessageOptions> {
+async function doTranslate(
+    content: string,
+    sourceLanguage: Locale,
+    targetLanguage: Locale
+): Promise<CreateMessageOptions> {
     const { text, src } = await translate(content, sourceLanguage, targetLanguage);
 
     return (
@@ -16,7 +28,9 @@ async function doTranslate(content: string, sourceLanguage: Locale, targetLangua
             <Container>
                 <TextDisplay>{text}</TextDisplay>
                 <Separator divider={false} spacing={SeparatorSpacingSize.SMALL} />
-                <TextDisplay>-# {getEmoji("google_translate")}  {formatLanguage(src)} {"->"} {formatLanguage(targetLanguage)}</TextDisplay>
+                <TextDisplay>
+                    -# {getEmoji("google_translate")} {formatLanguage(src)} {"->"} {formatLanguage(targetLanguage)}
+                </TextDisplay>
             </Container>
         </ComponentMessage>
     );
@@ -36,19 +50,28 @@ defineCommand({
         const defaultLanguage = msg.channelID === "1121201005456011366" ? "de" : "en";
 
         return reply(await doTranslate(content, "auto", defaultLanguage));
-    },
+    }
 });
 
 registerChatInputCommand(
     {
         name: "translate",
         description: "Translate text between languages",
-        options: <>
-            <CommandStringOption name="text" description="The text to translate" required />
-            <CommandStringOption name="from" description="The source language (default: auto-detect)" autocomplete />
-            <CommandStringOption name="to" description="The target language (default: English)" autocomplete />
-            <CommandBooleanOption name="ephemeral" description="Whether the response should be ephemeral (only visible to you)" />
-        </>
+        options: (
+            <>
+                <CommandStringOption name="text" description="The text to translate" required />
+                <CommandStringOption
+                    name="from"
+                    description="The source language (default: auto-detect)"
+                    autocomplete
+                />
+                <CommandStringOption name="to" description="The target language (default: English)" autocomplete />
+                <CommandBooleanOption
+                    name="ephemeral"
+                    description="Whether the response should be ephemeral (only visible to you)"
+                />
+            </>
+        )
     },
     {
         async handle(interaction) {
@@ -72,7 +95,10 @@ registerChatInputCommand(
 
             i.result(
                 Object.keys(GoogleLanguageMap)
-                    .filter(code => code.includes(input) || GoogleLanguageMap[code as Locale].name.toLowerCase().includes(input))
+                    .filter(
+                        code =>
+                            code.includes(input) || GoogleLanguageMap[code as Locale].name.toLowerCase().includes(input)
+                    )
                     .slice(0, 25)
                     .map(code => ({
                         name: `${GoogleLanguageMap[code as Locale].flag} ${GoogleLanguageMap[code as Locale].name}`,
@@ -101,7 +127,7 @@ registerMessageCommand({
         const defaultLanguage = channelID === "1121201005456011366" ? "de" : "en";
 
         interaction.createFollowup(await doTranslate(interaction.data.target.content, "auto", defaultLanguage));
-    },
+    }
 });
 
 Vaius.once("ready", async () => {
@@ -109,5 +135,8 @@ Vaius.once("ready", async () => {
     const translateCmd = cmd.find(c => c.name === "translate");
     if (!translateCmd) return;
 
-    Commands.translate.description = Commands.translate.description.replace("/translate", `</translate:${translateCmd.id}>`);
+    Commands.translate.description = Commands.translate.description.replace(
+        "/translate",
+        `</translate:${translateCmd.id}>`
+    );
 });

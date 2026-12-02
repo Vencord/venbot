@@ -13,5 +13,5 @@ export function randomChoice<T>(arr: T[]): T {
 }
 
 export function randomHexColor(): string {
-    return toHexColorString(randomInt(0, 0xFFFFFF));
+    return toHexColorString(randomInt(0, 0xffffff));
 }

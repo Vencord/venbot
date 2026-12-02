@@ -1,9 +1,13 @@
 import { hash as h64 } from "@intrnl/xxhash64";
+
 import { defineCommand } from "~/Commands";
 import { Millis } from "~/constants";
 import { makeCachedJsonFetch } from "~/util/fetch";
 
-const getIntlMap = makeCachedJsonFetch<Record<string, string>>("https://sadan.zip/assets/key-mappings.json", 1 * Millis.HOUR);
+const getIntlMap = makeCachedJsonFetch<Record<string, string>>(
+    "https://sadan.zip/assets/key-mappings.json",
+    1 * Millis.HOUR
+);
 
 defineCommand({
     name: "intl",
@@ -15,8 +19,7 @@ defineCommand({
 
         const map = await getIntlMap();
 
-        if (map[value])
-            return reply(map[value]);
+        if (map[value]) return reply(map[value]);
 
         if (value.length !== 6 || /^[A-Z0-9_]+$/.test(value) || commandName === "hash")
             return reply(runtimeHashMessageKey(value));
@@ -70,6 +73,6 @@ export function runtimeHashMessageKey(key: string): string {
         BASE64_TABLE[((bytes[1] & 0x0f) << 2) | (bytes[2] >> 6)],
         BASE64_TABLE[bytes[2] & 0x3f],
         BASE64_TABLE[bytes[3] >> 2],
-        BASE64_TABLE[((bytes[3] & 0x03) << 4) | (bytes[4] >> 4)],
+        BASE64_TABLE[((bytes[3] & 0x03) << 4) | (bytes[4] >> 4)]
     ].join("");
 }

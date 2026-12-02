@@ -1,0 +1,2 @@
+# The bot sends these messages verbatim using Discord's Markdown syntax.
+assets/support/*.md

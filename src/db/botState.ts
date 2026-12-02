@@ -8,16 +8,19 @@ import { run } from "~/util/functions";
 const StateFile = join(DATA_DIR, "botState.json");
 
 interface BotState {
-    stickies: Record<string, {
-        message: string;
-        delayMs: number;
-        enabled: boolean;
-    }>,
+    stickies: Record<
+        string,
+        {
+            message: string;
+            delayMs: number;
+            enabled: boolean;
+        }
+    >;
 
     discordTracker?: {
         stableHash?: string;
         canaryHash?: string;
-    },
+    };
 
     stickyThreads: string[];
 
@@ -51,8 +54,7 @@ function makeProxy(obj: Object) {
     proxyHandler.get = (target, p, receiver) => {
         const res = Reflect.get(target, p, receiver);
 
-        if (typeof res === "object" && res !== null && !Array.isArray(res))
-            return new Proxy(res, proxyHandler);
+        if (typeof res === "object" && res !== null && !Array.isArray(res)) return new Proxy(res, proxyHandler);
 
         return res;
     };

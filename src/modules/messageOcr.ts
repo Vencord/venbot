@@ -1,5 +1,6 @@
 import { Message } from "oceanic.js";
 import sharp from "sharp";
+
 import Config from "~/config";
 import { Bytes, Millis, PROD } from "~/constants";
 import { AutoResponseContentType } from "~/db";
@@ -7,6 +8,7 @@ import { fetchBuffer } from "~/util/fetch";
 import { silently } from "~/util/functions";
 import { readTextFromImage } from "~/util/ocr";
 import { until } from "~/util/time";
+
 import { maybeAutoRespond } from "./autoResponses";
 import { ocrModerate } from "./moderation/ocr";
 
@@ -39,24 +41,28 @@ export async function ocrMessage(msg: Message) {
     });
     if (!attachments.length) return;
 
-    const results = (await Promise.all(attachments.map(async att => {
-        try {
-            const fileContents = await fetchBuffer(att.url);
-            if (fileContents.byteLength > MAX_OCR_FILE_BYTES) return null;
+    const results = (
+        await Promise.all(
+            attachments.map(async att => {
+                try {
+                    const fileContents = await fetchBuffer(att.url);
+                    if (fileContents.byteLength > MAX_OCR_FILE_BYTES) return null;
 
-            const { width, height } = await sharp(fileContents).metadata();
-            if (!width || !height) return null;
-            if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) return null;
-            if (width * height > MAX_IMAGE_PIXELS) return null;
+                    const { width, height } = await sharp(fileContents).metadata();
+                    if (!width || !height) return null;
+                    if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) return null;
+                    if (width * height > MAX_IMAGE_PIXELS) return null;
 
-            return {
-                fileContents,
-                text: await readTextFromImage(fileContents)
-            } as OcrResult;
-        } catch {
-            return null;
-        }
-    }))).filter((result): result is OcrResult => result !== null);
+                    return {
+                        fileContents,
+                        text: await readTextFromImage(fileContents)
+                    } as OcrResult;
+                } catch {
+                    return null;
+                }
+            })
+        )
+    ).filter((result): result is OcrResult => result !== null);
 
     if (await ocrModerate(msg, results)) {
         silently(responseMessage?.delete());
@@ -69,7 +75,9 @@ export async function ocrMessage(msg: Message) {
     if (!isMod && results.some(r => r.text.includes("This content is blocked by this server"))) {
         silently(msg.delete());
         silently(responseMessage?.delete());
-        silently(msg.member.edit({ communicationDisabledUntil: until(30 * Millis.MINUTE), reason: "Auto-mod block bypass" }));
+        silently(
+            msg.member.edit({ communicationDisabledUntil: until(30 * Millis.MINUTE), reason: "Auto-mod block bypass" })
+        );
         return;
     }
 

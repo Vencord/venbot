@@ -6,17 +6,22 @@ import { silently } from "~/util/functions";
 import { isTruthy } from "~/util/guards";
 import { stripIndentString, toCodeblock } from "~/util/text";
 
-const GITHUB_LINK_REGEX = /(?<!<)https?:\/\/github\.com\/([^\s/]+)\/([^\s/#?]+)\/blob\/([^\s/#?]+)\/([^\s#?]+)#L(\d+)(?:-L?(\d+))?/gi;
+const GITHUB_LINK_REGEX =
+    /(?<!<)https?:\/\/github\.com\/([^\s/]+)\/([^\s/#?]+)\/blob\/([^\s/#?]+)\/([^\s#?]+)#L(\d+)(?:-L?(\d+))?/gi;
 
 const MAX_LINKS_PER_MESSAGE = 3;
 const MAX_FILE_BYTES = 1 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 10_000;
 
 async function fetchFileText(url: string): Promise<string | null> {
-    const res = await doFetch(url, {
-        headers: { "User-Agent": "Venbot" },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
-    }, { retryCount: 0 }).catch(() => null);
+    const res = await doFetch(
+        url,
+        {
+            headers: { "User-Agent": "Venbot" },
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+        },
+        { retryCount: 0 }
+    ).catch(() => null);
 
     if (!res) return null;
 
@@ -33,7 +38,8 @@ interface GithubLineLink {
 }
 
 function findGithubLineLinks(input: string): GithubLineLink[] {
-    return input.matchAll(GITHUB_LINK_REGEX)
+    return input
+        .matchAll(GITHUB_LINK_REGEX)
         .map(match => {
             const [, owner, repo, ref, encodedPath, firstLine, lastLine] = match;
             const start = Number(firstLine);
@@ -50,7 +56,7 @@ function findGithubLineLinks(input: string): GithubLineLink[] {
                     start,
                     end
                 };
-            } catch { }
+            } catch {}
         })
         .filter((link): link is GithubLineLink => link != null)
         .toArray();
@@ -70,21 +76,25 @@ export async function resolveGithubLines(input: string) {
         if (links.length >= MAX_LINKS_PER_MESSAGE) break;
     }
 
-    return (await Promise.all(links.map(async ({ owner, repo, ref, path, start, end }) => {
-        const url = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${ref.split("/").map(encodeURIComponent).join("/")}/${path.split("/").map(encodeURIComponent).join("/")}`;
+    return (
+        await Promise.all(
+            links.map(async ({ owner, repo, ref, path, start, end }) => {
+                const url = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${ref.split("/").map(encodeURIComponent).join("/")}/${path.split("/").map(encodeURIComponent).join("/")}`;
 
-        const fileContent = await fetchFileText(url);
-        if (fileContent === null) return;
+                const fileContent = await fetchFileText(url);
+                if (fileContent === null) return;
 
-        const lines = stripIndentString(fileContent).split(/\r?\n/);
+                const lines = stripIndentString(fileContent).split(/\r?\n/);
 
-        return {
-            name: path.split("/").pop()!,
-            path,
-            content: lines.slice(start - 1, end).join("\n"),
-            url: `https://github.com/${owner}/${repo}/blob/${ref}/${path}#L${start}-L${end}`
-        };
-    }))).filter(isTruthy);
+                return {
+                    name: path.split("/").pop()!,
+                    path,
+                    content: lines.slice(start - 1, end).join("\n"),
+                    url: `https://github.com/${owner}/${repo}/blob/${ref}/${path}#L${start}-L${end}`
+                };
+            })
+        )
+    ).filter(isTruthy);
 }
 
 export async function handleGithubLines(msg: Message) {
@@ -104,7 +114,5 @@ export async function handleGithubLines(msg: Message) {
 
     if (content.length > 2000) return;
 
-    silently(
-        reply(msg, { content }).then(() => msg.edit({ flags: msg.flags | MessageFlags.SUPPRESS_EMBEDS }))
-    );
+    silently(reply(msg, { content }).then(() => msg.edit({ flags: msg.flags | MessageFlags.SUPPRESS_EMBEDS })));
 }

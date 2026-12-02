@@ -20,14 +20,17 @@ defineCommand({
 
         const param: TemplateStringsArray = Object.assign([query], { raw: [query] });
 
-        void silently(logBotAuditAction(
-            `**sql** executed by ${msg.author.tag} (${msg.author.id})\n`
-            + toCodeblock(truncateString(query, 1800), "js")
-        ));
+        void silently(
+            logBotAuditAction(
+                `**sql** executed by ${msg.author.tag} (${msg.author.id})\n` +
+                    toCodeblock(truncateString(query, 1800), "js")
+            )
+        );
 
         const result = await run(async () => {
             try {
-                const { rows, numAffectedRows, numChangedRows } = await sql<Record<string | number, any>[]>(param).execute(db);
+                const { rows, numAffectedRows, numChangedRows } =
+                    await sql<Record<string | number, any>[]>(param).execute(db);
 
                 if (rows.length) {
                     const lines = rows.map(r => Object.values(r).map(String));

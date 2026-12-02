@@ -1,5 +1,15 @@
 import { Expressions, ExpressionUses } from "kysely-codegen";
-import { AnyTextableGuildChannel, GuildEmoji, Member, PartialEmoji, PossiblyUncachedMessage, StickerFormatTypes, StickerItem, Uncached, User } from "oceanic.js";
+import {
+    AnyTextableGuildChannel,
+    GuildEmoji,
+    Member,
+    PartialEmoji,
+    PossiblyUncachedMessage,
+    StickerFormatTypes,
+    StickerItem,
+    Uncached,
+    User
+} from "oceanic.js";
 
 import Config from "~/config";
 import { Millis } from "~/constants";
@@ -12,13 +22,13 @@ import { Vaius } from "~/Vaius";
 const coolDowns = new Deduper<string>(Millis.MINUTE);
 
 export const customEmojiRe = /<a?:\w+:(\d+)>/g;
-const unicodeEmojiRe = /\p{RGI_Emoji}/vg;
+const unicodeEmojiRe = /\p{RGI_Emoji}/gv;
 
 const ExpressionFormatTypes = {
     [StickerFormatTypes.PNG]: ExpressionFormatType.PNG,
     [StickerFormatTypes.APNG]: ExpressionFormatType.APNG,
     [StickerFormatTypes.GIF]: ExpressionFormatType.GIF,
-    [StickerFormatTypes.LOTTIE]: ExpressionFormatType.LOTTIE,
+    [StickerFormatTypes.LOTTIE]: ExpressionFormatType.LOTTIE
 };
 
 interface Row {
@@ -26,7 +36,12 @@ interface Row {
     expressionUsed: ExpressionUses;
 }
 
-function buildStickerRow(messageId: string, userId: string, usageType: ExpressionUsageType, { id, format_type, name }: StickerItem): Row | undefined {
+function buildStickerRow(
+    messageId: string,
+    userId: string,
+    usageType: ExpressionUsageType,
+    { id, format_type, name }: StickerItem
+): Row | undefined {
     if (coolDowns.getOrAdd(`${userId}-${id}`)) return;
 
     return {
@@ -45,7 +60,12 @@ function buildStickerRow(messageId: string, userId: string, usageType: Expressio
     };
 }
 
-function buildCustomEmojiRow(messageId: string, userId: string, usageType: ExpressionUsageType, { name, animated, id }: GuildEmoji): Row | undefined {
+function buildCustomEmojiRow(
+    messageId: string,
+    userId: string,
+    usageType: ExpressionUsageType,
+    { name, animated, id }: GuildEmoji
+): Row | undefined {
     if (coolDowns.getOrAdd(`${userId}-${id}`)) return;
 
     return {
@@ -64,7 +84,12 @@ function buildCustomEmojiRow(messageId: string, userId: string, usageType: Expre
     };
 }
 
-function buildUnicodeEmojiRow(messageId: string, userId: string, usageType: ExpressionUsageType, emoji: string): Row | undefined {
+function buildUnicodeEmojiRow(
+    messageId: string,
+    userId: string,
+    usageType: ExpressionUsageType,
+    emoji: string
+): Row | undefined {
     if (coolDowns.getOrAdd(`${userId}-${emoji}`)) return;
 
     return {
@@ -93,18 +118,14 @@ async function insertRows(rows: Row[]) {
         await t
             .insertInto("expressions")
             .values(expressions)
-            .onConflict(oc => oc
-                .column("id")
-                .doUpdateSet(eb => ({
+            .onConflict(oc =>
+                oc.column("id").doUpdateSet(eb => ({
                     name: eb.ref("excluded.name")
                 }))
             )
             .execute();
 
-        await t
-            .insertInto("expressionUses")
-            .values(expressionUses)
-            .execute();
+        await t.insertInto("expressionUses").values(expressionUses).execute();
     });
 }
 
@@ -142,22 +163,24 @@ Vaius.on("messageCreate", async msg => {
 
     if (!rows.length || rows.length > 10) return;
 
-    await insertRows(rows)
-        .catch(err => handleError("Failed to store expression usage", err));
+    await insertRows(rows).catch(err => handleError("Failed to store expression usage", err));
 });
 
-function shouldHandleReactionEvent(msg: PossiblyUncachedMessage, emoji?: PartialEmoji, user?: Uncached | User | Member) {
+function shouldHandleReactionEvent(
+    msg: PossiblyUncachedMessage,
+    emoji?: PartialEmoji,
+    user?: Uncached | User | Member
+) {
     const guildId = msg.guildID || (Vaius.getChannel(msg.channelID) as AnyTextableGuildChannel)?.guildID;
     if (guildId !== Config.homeGuildId) return false;
 
     if (emoji?.id) {
-        if (!getHomeGuild()?.emojis.has(emoji.id))
-            return false;
+        if (!getHomeGuild()?.emojis.has(emoji.id)) return false;
     }
 
     if (!user) return true;
 
-    return ("bot" in user) && !user.bot;
+    return "bot" in user && !user.bot;
 }
 
 Vaius.on("messageReactionAdd", async (msg, user, { emoji }) => {
@@ -167,45 +190,47 @@ Vaius.on("messageReactionAdd", async (msg, user, { emoji }) => {
         ? buildCustomEmojiRow(msg.id, user.id, ExpressionUsageType.REACTION, emoji as GuildEmoji)
         : buildUnicodeEmojiRow(msg.id, user.id, ExpressionUsageType.REACTION, emoji.name);
 
-    if (row) await insertRows([row])
-        .catch(err => handleError("Failed to store reaction usage", err));
+    if (row) await insertRows([row]).catch(err => handleError("Failed to store reaction usage", err));
 });
 
 Vaius.on("messageReactionRemove", async (msg, user, { emoji }) => {
     if (!shouldHandleReactionEvent(msg, emoji, user)) return;
 
-    db
-        .deleteFrom("expressionUses")
-        .where(eb => eb.and({
-            userId: user.id,
-            messageId: msg.id,
-            id: emoji.id || emoji.name,
-            usageType: ExpressionUsageType.REACTION
-        }))
+    db.deleteFrom("expressionUses")
+        .where(eb =>
+            eb.and({
+                userId: user.id,
+                messageId: msg.id,
+                id: emoji.id || emoji.name,
+                usageType: ExpressionUsageType.REACTION
+            })
+        )
         .execute();
 });
 
 Vaius.on("messageReactionRemoveAll", msg => {
     if (!shouldHandleReactionEvent(msg)) return;
 
-    db
-        .deleteFrom("expressionUses")
-        .where(eb => eb.and({
-            messageId: msg.id,
-            usageType: ExpressionUsageType.REACTION
-        }))
+    db.deleteFrom("expressionUses")
+        .where(eb =>
+            eb.and({
+                messageId: msg.id,
+                usageType: ExpressionUsageType.REACTION
+            })
+        )
         .execute();
 });
 
 Vaius.on("messageReactionRemoveEmoji", (msg, emoji) => {
     if (!shouldHandleReactionEvent(msg, emoji)) return;
 
-    db
-        .deleteFrom("expressionUses")
-        .where(eb => eb.and({
-            messageId: msg.id,
-            id: emoji.id || emoji.name,
-            usageType: ExpressionUsageType.REACTION
-        }))
+    db.deleteFrom("expressionUses")
+        .where(eb =>
+            eb.and({
+                messageId: msg.id,
+                id: emoji.id || emoji.name,
+                usageType: ExpressionUsageType.REACTION
+            })
+        )
         .execute();
 });

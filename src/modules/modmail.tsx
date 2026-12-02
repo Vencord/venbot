@@ -1,19 +1,52 @@
-import { ActivityTypes, AnyTextableGuildChannel, ButtonStyles, ChannelTypes, CommandInteraction, ComponentInteraction, ComponentTypes, InteractionTypes, MessageFlags, ModalSubmitInteraction, PrivateThreadChannel, SeparatorSpacingSize, TextChannel, TextInputStyles, User } from "oceanic.js";
-
-import { db } from "~/db";
-import { getLevelForXp, getXpForUser } from "~/modules/xp";
-import { handleComponentInteraction, handleInteraction, registerChatInputCommand } from "~/SlashCommands";
-import { kebabToTitle, stripIndent } from "~/util/text";
+import {
+    ActivityTypes,
+    AnyTextableGuildChannel,
+    ButtonStyles,
+    ChannelTypes,
+    CommandInteraction,
+    ComponentInteraction,
+    ComponentTypes,
+    InteractionTypes,
+    MessageFlags,
+    ModalSubmitInteraction,
+    PrivateThreadChannel,
+    SeparatorSpacingSize,
+    TextChannel,
+    TextInputStyles,
+    User
+} from "oceanic.js";
+import {
+    ActionRow,
+    Button,
+    ComponentMessage,
+    Container,
+    File,
+    FileUpload,
+    MediaGallery,
+    MediaGalleryItem,
+    ModalLabel,
+    Section,
+    Separator,
+    StringOption,
+    StringSelect,
+    TextDisplay,
+    TextInput,
+    Thumbnail
+} from "~components";
 
 import { grantSubmissionPass } from "~/commands/moderation/submission-pass";
 import Config from "~/config";
+import { db } from "~/db";
+import { getLevelForXp, getXpForUser } from "~/modules/xp";
+import { handleComponentInteraction, handleInteraction, registerChatInputCommand } from "~/SlashCommands";
 import { partition } from "~/util/arrays";
 import { sendDm } from "~/util/discord";
 import { fetchBuffer } from "~/util/fetch";
 import { run } from "~/util/functions";
 import { isNonNullish, isTruthy } from "~/util/guards";
+import { kebabToTitle, stripIndent } from "~/util/text";
 import { Vaius } from "~/Vaius";
-import { ActionRow, Button, ComponentMessage, Container, File, FileUpload, MediaGallery, MediaGalleryItem, ModalLabel, Section, Separator, StringOption, StringSelect, TextDisplay, TextInput, Thumbnail } from "~components";
+
 import { defineCommand } from "../Commands";
 import { Colors, Emoji, MANAGEABLE_ROLES, PROD } from "../constants";
 import { getUserEmoji } from "./userEmojis";
@@ -36,9 +69,18 @@ const enum Ids {
 const ChannelNameAndPrompt: Record<string, [string, string]> = {
     [Ids.REASON_MOD]: ["ticket", "Please post any supporting media or information that you have."],
     [Ids.REASON_ACCESS]: ["dev-access", "Please post the reason why you want access to development channels."],
-    [Ids.REASON_PLUGIN]: ["plugin-submission", "Please post the full message + image(s) that you would like to post in the plugin channel."],
-    [Ids.REASON_CSS]: ["css-submission", "Please post the full message + image(s) that you would like to post in the css snippet channel."],
-    [Ids.REASON_JS]: ["js-submission", "Please post the full message + image(s) that you would like to post in the js snippet channel."],
+    [Ids.REASON_PLUGIN]: [
+        "plugin-submission",
+        "Please post the full message + image(s) that you would like to post in the plugin channel."
+    ],
+    [Ids.REASON_CSS]: [
+        "css-submission",
+        "Please post the full message + image(s) that you would like to post in the css snippet channel."
+    ],
+    [Ids.REASON_JS]: [
+        "js-submission",
+        "Please post the full message + image(s) that you would like to post in the js snippet channel."
+    ]
 };
 
 const COMMAND_NAME = PROD ? "modmail" : "devmodmail";
@@ -46,33 +88,33 @@ const COMMAND_NAME = PROD ? "modmail" : "devmodmail";
 const SUBMISSION_REASONS: string[] = [Ids.REASON_PLUGIN, Ids.REASON_CSS, Ids.REASON_JS];
 const SUBMISSION_MIN_LEVEL = 5;
 
-type GuildInteraction = ComponentInteraction<ComponentTypes.BUTTON, AnyTextableGuildChannel> | CommandInteraction<AnyTextableGuildChannel>;
+type GuildInteraction =
+    | ComponentInteraction<ComponentTypes.BUTTON, AnyTextableGuildChannel>
+    | CommandInteraction<AnyTextableGuildChannel>;
 
-async function log(data: {
-    color: number;
-    user: User;
-    title: string;
-    viewLink: string;
-    footer?: any;
-}) {
+async function log(data: { color: number; user: User; title: string; viewLink: string; footer?: any }) {
     const { color, user, title, viewLink, footer } = data;
 
-    return Vaius.rest.channels.createMessage(logChannelId,
+    return Vaius.rest.channels.createMessage(
+        logChannelId,
         <ComponentMessage>
             <Container accentColor={color}>
                 <Section accessory={<Thumbnail url={user.avatarURL(undefined, 128)} />}>
                     <TextDisplay>## {title}</TextDisplay>
                     <TextDisplay>**{user.tag}**</TextDisplay>
-                    <TextDisplay>-# {`<@${user.id}>`} - {user.id}</TextDisplay>
+                    <TextDisplay>
+                        -# {`<@${user.id}>`} - {user.id}
+                    </TextDisplay>
                 </Section>
-
 
                 <Separator spacing={footer ? SeparatorSpacingSize.SMALL : SeparatorSpacingSize.SMALL} />
 
                 {footer && <TextDisplay>-# {footer}</TextDisplay>}
 
                 <ActionRow>
-                    <Button style={ButtonStyles.LINK} url={viewLink}>View</Button>
+                    <Button style={ButtonStyles.LINK} url={viewLink}>
+                        View
+                    </Button>
                 </ActionRow>
             </Container>
         </ComponentMessage>
@@ -134,47 +176,45 @@ async function createModmailModal(interaction: GuildInteraction) {
             label: "I want to submit my js snippet",
             value: Ids.REASON_JS,
             emoji: { name: "🛠️" }
-        },
+        }
     ];
 
     await interaction.createModal({
         title: "Open a Ticket",
         customID: Ids.OPEN_SUBMIT,
-        components: <>
-            <TextDisplay>
-                {stripIndent`
+        components: (
+            <>
+                <TextDisplay>
+                    {stripIndent`
                     Before submitting your ticket, please make sure it follows the rules:
                     - Tickets are **only for issues regarding this server** that require moderator attention
                     - Tickets are **not for Vencord support or questions**! Use <#1026515880080842772>
                     - We only moderate things that happen in this server. **Don't report users for things that happened elsewhere**. This includes DMs! Block users to stop them from messaging you.
                     - Submitting plugins or css/js snippets requires being at least level ${SUBMISSION_MIN_LEVEL}.
                 `}
-            </TextDisplay>
+                </TextDisplay>
 
-            <ModalLabel label="Why are you opening this ticket?">
-                <StringSelect
-                    placeholder="Choose a Reason"
-                    customID="reason"
-                    required
-                >
-                    {options}
-                </StringSelect>
-            </ModalLabel>
+                <ModalLabel label="Why are you opening this ticket?">
+                    <StringSelect placeholder="Choose a Reason" customID="reason" required>
+                        {options}
+                    </StringSelect>
+                </ModalLabel>
 
-            <ModalLabel label="Type your message" description="Include any relevant information.">
-                <TextInput
-                    style={TextInputStyles.PARAGRAPH}
-                    placeholder="Write your message here..."
-                    customID="message"
-                    minLength={20}
-                    maxLength={1000}
-                    required
-                />
-            </ModalLabel>
-            <ModalLabel label="Add supporting media" description="Include any relevant attachments.">
-                <FileUpload customID="attachments" minValues={0} maxValues={10} required={false} />
-            </ModalLabel>
-        </>
+                <ModalLabel label="Type your message" description="Include any relevant information.">
+                    <TextInput
+                        style={TextInputStyles.PARAGRAPH}
+                        placeholder="Write your message here..."
+                        customID="message"
+                        minLength={20}
+                        maxLength={1000}
+                        required
+                    />
+                </ModalLabel>
+                <ModalLabel label="Add supporting media" description="Include any relevant attachments.">
+                    <FileUpload customID="attachments" minValues={0} maxValues={10} required={false} />
+                </ModalLabel>
+            </>
+        )
     });
 }
 
@@ -185,7 +225,8 @@ defineCommand({
     description: "Post the modmail message",
     usage: null,
     execute() {
-        return Vaius.rest.channels.createMessage(channelId,
+        return Vaius.rest.channels.createMessage(
+            channelId,
             <ComponentMessage>
                 <Container>
                     <TextDisplay># Modmail</TextDisplay>
@@ -195,7 +236,9 @@ defineCommand({
                     <Separator spacing={SeparatorSpacingSize.LARGE} />
 
                     <TextDisplay>## Get Support</TextDisplay>
-                    <TextDisplay>Do you need help with Vencord or have a question about it? Ask in our support channel!</TextDisplay>
+                    <TextDisplay>
+                        Do you need help with Vencord or have a question about it? Ask in our support channel!
+                    </TextDisplay>
                     <ActionRow>
                         <Button
                             style={ButtonStyles.LINK}
@@ -210,16 +253,13 @@ defineCommand({
 
                     <TextDisplay>## Open a Ticket</TextDisplay>
                     <TextDisplay>
-                        - To claim or manage Donor Perks, send a private message to {"<@343383572805058560>"}.<br />
-                        - Only for matters that require a moderator. For Vencord support or general questions, see above.<br />
-                        - We only moderate things that happen **in this server**. Don't report anything that happens in DMs or other servers/platforms.
+                        - To claim or manage Donor Perks, send a private message to {"<@343383572805058560>"}.<br />-
+                        Only for matters that require a moderator. For Vencord support or general questions, see above.
+                        <br />- We only moderate things that happen **in this server**. Don't report anything that
+                        happens in DMs or other servers/platforms.
                     </TextDisplay>
                     <ActionRow>
-                        <Button
-                            style={ButtonStyles.SECONDARY}
-                            customID={Ids.OPEN_TICKET}
-                            emoji={{ name: "🗣️" }}
-                        >
+                        <Button style={ButtonStyles.SECONDARY} customID={Ids.OPEN_TICKET} emoji={{ name: "🗣️" }}>
                             Talk to a Mod
                         </Button>
                         <Button
@@ -240,7 +280,7 @@ if (enabled) {
     registerChatInputCommand(
         {
             name: COMMAND_NAME,
-            description: "Open a modmail ticket",
+            description: "Open a modmail ticket"
         },
         {
             guildOnly: true,
@@ -253,7 +293,6 @@ if (enabled) {
         guildOnly: true,
         handle: createModmailModal
     });
-
 
     handleInteraction({
         type: InteractionTypes.MODAL_SUBMIT,
@@ -277,7 +316,8 @@ if (enabled) {
 
             if (reason === Ids.REASON_DONOR) {
                 return await interaction.createMessage({
-                    content: "Thanks a lot for donating! Please private message <@343383572805058560> to redeem your perks! Make sure you have your DMs open or it won't work.",
+                    content:
+                        "Thanks a lot for donating! Please private message <@343383572805058560> to redeem your perks! Make sure you have your DMs open or it won't work.",
                     flags: MessageFlags.EPHEMERAL
                 });
             }
@@ -296,18 +336,17 @@ if (enabled) {
             await interaction.defer(MessageFlags.EPHEMERAL);
 
             const [channelName, prompt] = ChannelNameAndPrompt[reason];
-            if (!channelName) return interaction.createFollowup({ content: "Something went wrong", flags: MessageFlags.EPHEMERAL });
+            if (!channelName)
+                return interaction.createFollowup({ content: "Something went wrong", flags: MessageFlags.EPHEMERAL });
 
             const thread = await db.transaction().execute(async t => {
-                const { channelId, id } = await t.insertInto("tickets")
+                const { channelId, id } = await t
+                    .insertInto("tickets")
                     .values({
                         channelId: "0",
                         userId: interaction.user.id
                     })
-                    .onConflict(oc => oc
-                        .column("userId")
-                        .doUpdateSet({ id: eb => eb.ref("excluded.id") })
-                    )
+                    .onConflict(oc => oc.column("userId").doUpdateSet({ id: eb => eb.ref("excluded.id") }))
                     .returning(["channelId", "id"])
                     .executeTakeFirstOrThrow();
 
@@ -319,16 +358,13 @@ if (enabled) {
                     return null;
                 }
 
-                const thread = await getThreadParent().startThreadWithoutMessage({
+                const thread = (await getThreadParent().startThreadWithoutMessage({
                     type: ChannelTypes.PRIVATE_THREAD,
                     name: `${channelName}-${id}`,
                     invitable: false
-                }) as PrivateThreadChannel;
+                })) as PrivateThreadChannel;
 
-                await t.updateTable("tickets")
-                    .set("channelId", thread.id)
-                    .where("id", "=", id)
-                    .execute();
+                await t.updateTable("tickets").set("channelId", thread.id).where("id", "=", id).execute();
 
                 return thread;
             });
@@ -339,20 +375,25 @@ if (enabled) {
             const ephemeralAttachments = interaction.data.components.getFileUploadValues("attachments") ?? [];
 
             // need to reupload attachments as the ephemeral ones will expire
-            const files = await Promise.all(ephemeralAttachments.map(async ({ url, filename, contentType }, i) => {
-                const buf = await fetchBuffer(url);
+            const files = await Promise.all(
+                ephemeralAttachments.map(async ({ url, filename, contentType }, i) => {
+                    const buf = await fetchBuffer(url);
 
-                return {
-                    name: `${i}-${filename}`,
-                    contents: buf,
-                    contentType
-                };
-            }));
+                    return {
+                        name: `${i}-${filename}`,
+                        contents: buf,
+                        contentType
+                    };
+                })
+            );
 
             const [images, otherFiles] = partition(files, f => f.contentType?.startsWith("image/") ?? false);
 
-            thread.createMessage({ content: "Adding mods to thread..." })
-                .then(m => m.edit({ content: `Join, my brethren <@&${modRoleId}>`, allowedMentions: { roles: [modRoleId] } }))
+            thread
+                .createMessage({ content: "Adding mods to thread..." })
+                .then(m =>
+                    m.edit({ content: `Join, my brethren <@&${modRoleId}>`, allowedMentions: { roles: [modRoleId] } })
+                )
                 .then(m => m.delete());
 
             const msg = await thread.createMessage(
@@ -360,7 +401,8 @@ if (enabled) {
                     <Container>
                         <TextDisplay>
                             👋 {interaction.user.mention}
-                            <br /><br />
+                            <br />
+                            <br />
                             {prompt}
                             <br />
                             A moderator will be with you shortly!
@@ -378,10 +420,14 @@ if (enabled) {
 
                         {images.length > 0 && (
                             <MediaGallery>
-                                {images.map(f => <MediaGalleryItem url={`attachment://${f.name}`} />)}
+                                {images.map(f => (
+                                    <MediaGalleryItem url={`attachment://${f.name}`} />
+                                ))}
                             </MediaGallery>
                         )}
-                        {otherFiles.map(f => <File filename={f.name} />)}
+                        {otherFiles.map(f => (
+                            <File filename={f.name} />
+                        ))}
                     </Container>
 
                     <ActionRow>
@@ -399,26 +445,23 @@ if (enabled) {
                         >
                             Close ticket & modmail-ban user
                         </Button>
-                        {reason === Ids.REASON_PLUGIN
-                            ? (
-                                <Button
-                                    customID={`modmail:approve-submission:${thread.id}`}
-                                    style={ButtonStyles.SUCCESS}
-                                    emoji={{ name: "✅" }}
-                                >
-                                    Approve Submission
-                                </Button>
-                            )
-                            : (
-                                <Button
-                                    customID={`modmail:manage-roles:${thread.id}`}
-                                    style={ButtonStyles.SECONDARY}
-                                    emoji={{ name: "👤" }}
-                                >
-                                    Manage Roles
-                                </Button>
-                            )
-                        }
+                        {reason === Ids.REASON_PLUGIN ? (
+                            <Button
+                                customID={`modmail:approve-submission:${thread.id}`}
+                                style={ButtonStyles.SUCCESS}
+                                emoji={{ name: "✅" }}
+                            >
+                                Approve Submission
+                            </Button>
+                        ) : (
+                            <Button
+                                customID={`modmail:manage-roles:${thread.id}`}
+                                style={ButtonStyles.SECONDARY}
+                                emoji={{ name: "👤" }}
+                            >
+                                Manage Roles
+                            </Button>
+                        )}
                     </ActionRow>
                 </ComponentMessage>
             );
@@ -432,11 +475,10 @@ if (enabled) {
                 color: Colors.Green,
                 user: interaction.user,
                 title: `${kebabToTitle(thread.name)} opened`,
-                viewLink: `https://discord.com/channels/${interaction.guild.id}/${thread.id}`,
+                viewLink: `https://discord.com/channels/${interaction.guild.id}/${thread.id}`
             });
         }
     });
-
 
     handleInteraction({
         type: InteractionTypes.MESSAGE_COMPONENT,
@@ -451,32 +493,32 @@ if (enabled) {
 
             if (isBan && !isModAction) return;
 
-            const res = await db.selectFrom("tickets")
+            const res = await db
+                .selectFrom("tickets")
                 .where("channelId", "=", interaction.channel.id)
                 .select(["userId", "id"])
                 .executeTakeFirst();
             if (!res) return;
 
-            if (res.userId !== interaction.user.id && !isModAction)
-                return;
+            if (res.userId !== interaction.user.id && !isModAction) return;
 
             await interaction.defer(MessageFlags.EPHEMERAL);
 
             await interaction.channel.edit({ archived: true, locked: true });
-            await db.deleteFrom("tickets")
-                .where("id", "=", res.id)
-                .execute();
+            await db.deleteFrom("tickets").where("id", "=", res.id).execute();
 
             const footer = [
                 isBan && "Banned from Modmail -",
                 "Closed by",
-                isModAction && await getUserEmoji(interaction.user),
+                isModAction && (await getUserEmoji(interaction.user)),
                 interaction.user.tag
-            ].filter(isTruthy).join(" ");
+            ]
+                .filter(isTruthy)
+                .join(" ");
 
             await log({
                 color: Colors.Pink,
-                user: interaction.client.users.get(res.userId) ?? await interaction.client.rest.users.get(res.userId),
+                user: interaction.client.users.get(res.userId) ?? (await interaction.client.rest.users.get(res.userId)),
                 title: `${kebabToTitle(interaction.channel.name)} closed`,
                 viewLink: `https://discord.com/channels/${interaction.guild.id}/${interaction.channel.id}`,
                 footer
@@ -532,7 +574,8 @@ if (enabled) {
 
             await interaction.defer();
 
-            const res = await db.selectFrom("tickets")
+            const res = await db
+                .selectFrom("tickets")
                 .where("channelId", "=", interaction.channel.id)
                 .select(["userId", "id"])
                 .executeTakeFirst();
@@ -542,7 +585,7 @@ if (enabled) {
 
             await interaction.createFollowup({
                 allowedMentions: { users: [res.userId] },
-                content: `<@${res.userId}>\n\nYour submission was approved by ${interaction.user.tag}! You can now post it in the appropriate channel.`,
+                content: `<@${res.userId}>\n\nYour submission was approved by ${interaction.user.tag}! You can now post it in the appropriate channel.`
             });
         }
     });
@@ -566,10 +609,20 @@ if (enabled) {
                     <Container>
                         <TextDisplay>## Manage User Roles</TextDisplay>
                         <ActionRow>
-                            <StringSelect customID={interaction.data.customID.replace("manage-roles", "add-role")} placeholder="Add role" >{options}</StringSelect>
+                            <StringSelect
+                                customID={interaction.data.customID.replace("manage-roles", "add-role")}
+                                placeholder="Add role"
+                            >
+                                {options}
+                            </StringSelect>
                         </ActionRow>
                         <ActionRow>
-                            <StringSelect customID={interaction.data.customID.replace("manage-roles", "remove-role")} placeholder="Remove role" >{options}</StringSelect>
+                            <StringSelect
+                                customID={interaction.data.customID.replace("manage-roles", "remove-role")}
+                                placeholder="Remove role"
+                            >
+                                {options}
+                            </StringSelect>
                         </ActionRow>
                     </Container>
                 </ComponentMessage>
@@ -580,7 +633,8 @@ if (enabled) {
     handleInteraction({
         type: InteractionTypes.MESSAGE_COMPONENT,
         guildOnly: true,
-        isMatch: i => i.data.customID.startsWith("modmail:add-role:") || i.data.customID.startsWith("modmail:remove-role:"),
+        isMatch: i =>
+            i.data.customID.startsWith("modmail:add-role:") || i.data.customID.startsWith("modmail:remove-role:"),
         async handle(interaction: ComponentInteraction<ComponentTypes.STRING_SELECT, AnyTextableGuildChannel>) {
             const isModAction = interaction.member.roles.includes(modRoleId);
             if (!isModAction) return;
@@ -592,7 +646,8 @@ if (enabled) {
 
             await interaction.defer();
 
-            const res = await db.selectFrom("tickets")
+            const res = await db
+                .selectFrom("tickets")
                 .where("channelId", "=", interaction.channel.id)
                 .select(["userId", "id"])
                 .executeTakeFirst();
@@ -606,17 +661,19 @@ if (enabled) {
 
             await interaction.createFollowup({
                 allowedMentions: { users: [res.userId] },
-                content: `<@${res.userId}>\n\nThe role <@&${roleId}> has been ${isAdd ? "added to" : "removed from"} you by ${interaction.user.tag}.`,
+                content: `<@${res.userId}>\n\nThe role <@&${roleId}> has been ${isAdd ? "added to" : "removed from"} you by ${interaction.user.tag}.`
             });
         }
     });
 
     Vaius.once("ready", () => {
         if (PROD) {
-            Vaius.editStatus("online", [{
-                type: ActivityTypes.LISTENING,
-                name: "/modmail"
-            }]);
+            Vaius.editStatus("online", [
+                {
+                    type: ActivityTypes.LISTENING,
+                    name: "/modmail"
+                }
+            ]);
         }
     });
 }

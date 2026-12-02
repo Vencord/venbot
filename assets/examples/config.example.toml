@@ -25,7 +25,7 @@ support = "1026515880080842772"
 # always includes channels.dev and channels.support
 supportAllowedChannels = [
     "1345457031426871417", # vesktop support
-    "1024286218801926184", # bot spam
+    "1024286218801926184" # bot spam
 ]
 
 [roles]
@@ -56,7 +56,7 @@ manageableRoles = [
     "1205614728148422716", # no programming
     "1427368278866792669", # no ai
     "1241355250129178775", # angelsachse (no german)
-    "1136184488498561035", # snippet dev
+    "1136184488498561035" # snippet dev
 ]
 
 # ordered
@@ -68,46 +68,46 @@ modmailAssignableRoles = [
     "1018310742874791977", # brain rot
     "1118620309382254654", # can't talk
     "1173623814211506207", # can't vc
-    "1088566810976194693", # needy
+    "1088566810976194693" # needy
 ]
 
 [moderation]
 # guilds members may share invites to. always includes homeGuildId
 inviteAllowedGuilds = [
     "1015060230222131221", # vencord
-    "811255666990907402",  # aliucord
+    "811255666990907402", # aliucord
     "1015931589865246730", # vendetta
-    "86004744966914048",   # betterdiscord
-    "538759280057122817",  # powercord
-    "950850315601711176",  # enmity
-    "920674107111137340",  # stupidity archive
-    "820732039253852171",  # armcord
-    "458997239738793984",  # strencher
-    "917308687423533086",  # manti (reviewdb)
-    "613425648685547541",  # ddevs
-    "891039687785996328",  # kernel
-    "244230771232079873",  # progamers hangout
+    "86004744966914048", # betterdiscord
+    "538759280057122817", # powercord
+    "950850315601711176", # enmity
+    "920674107111137340", # stupidity archive
+    "820732039253852171", # armcord
+    "458997239738793984", # strencher
+    "917308687423533086", # manti (reviewdb)
+    "613425648685547541", # ddevs
+    "891039687785996328", # kernel
+    "244230771232079873", # progamers hangout
     "1096357702931841148", # decor
-    "449175561529589761",  # blackbox (userbg)
+    "449175561529589761", # blackbox (userbg)
     "1196075698301968455", # pyoncord
     "1154257010532032512", # moonlight
-    "961691461554950145",  # hyprland
+    "961691461554950145", # hyprland
     "1097993424931672216", # aero
     "1116074561734197270", # dziurwa insane
-    "820745488231301210",  # ntts
-    "603970300668805120",  # discord previews
-    "1368145952266911755", # kettu / rain
+    "820745488231301210", # ntts
+    "603970300668805120", # discord previews
+    "1368145952266911755" # kettu / rain
 ]
 
 [xp]
 eligibleCategories = [
     "1015060231060983889", # chat
     "1216095839848501338", # vencord development
-    "1108135649699180705", # support
+    "1108135649699180705" # support
 ]
 
 [xp.rewards]
-5 = "1136687385434918992"  # image sender
+5 = "1136687385434918992" # image sender
 20 = "1564808439241375764" # cotd
 
 # rule command
@@ -134,11 +134,11 @@ allowedRoles = [
     "1026509424686284924", # mod
     "1042507929485586532", # donor
     "1026534353167208489", # contributor
-    "1026504932959977532", # regular
+    "1026504932959977532" # regular
 ]
 bannedRoles = [
     "1427368278866792669", # no ai
-    "1018310742874791977", # brain rot
+    "1018310742874791977" # brain rot
 ]
 
 # Optional Qwen command. Uses the same allowed and banned roles as Gemini.

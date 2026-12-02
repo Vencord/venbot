@@ -2,27 +2,25 @@ import { AnyTextableGuildChannel, Member, Message, MessageTypes } from "oceanic.
 
 import { CommandContext, defineCommand } from "~/Commands";
 import Config from "~/config";
+import { getEmoji } from "~/modules/emojiManager";
+import { USER_MENTION_REGEX } from "~/util/discord";
 import { silently } from "~/util/functions";
 import { toCodeblock } from "~/util/text";
 
-import { getEmoji } from "~/modules/emojiManager";
-import { USER_MENTION_REGEX } from "~/util/discord";
 import { getHighestRolePosition, logUserRestriction, ModerationColor, parseUserIdsAndReason } from "./utils";
 
 function parseCrap(msg: Message<AnyTextableGuildChannel>, args: string[], isSoft: boolean) {
     let possibleDays = Number(args[0]) || 0;
-    if (possibleDays > 0 && possibleDays < 8)
-        args.shift();
-    else
-        possibleDays = 0;
-
+    if (possibleDays > 0 && possibleDays < 8) args.shift();
+    else possibleDays = 0;
 
     let { ids, reason, hasCustomReason } = parseUserIdsAndReason(args, "");
 
     if (!hasCustomReason && !ids.length && msg.referencedMessage) {
-        const content = msg.referencedMessage.type === MessageTypes.AUTO_MODERATION_ACTION
-            ? msg.referencedMessage.embeds[0].description!
-            : msg.referencedMessage.content;
+        const content =
+            msg.referencedMessage.type === MessageTypes.AUTO_MODERATION_ACTION
+                ? msg.referencedMessage.embeds[0].description!
+                : msg.referencedMessage.content;
         reason = `${isSoft ? "Softbanned" : "Banned"} for message: "${content.slice(0, 400)}"`;
     }
 
@@ -36,17 +34,13 @@ async function banExecutor({ msg, reply }: CommandContext<true>, args: string[],
 
     if (!ids.length) {
         const { referencedMessage } = msg;
-        if (!referencedMessage)
-            return reply("Gimme some users silly");
+        if (!referencedMessage) return reply("Gimme some users silly");
 
         const { id } = referencedMessage.author;
 
-        const targetId = id === msg.client.user.id
-            ? referencedMessage.content.match(USER_MENTION_REGEX)?.[1]
-            : id;
+        const targetId = id === msg.client.user.id ? referencedMessage.content.match(USER_MENTION_REGEX)?.[1] : id;
 
-        if (targetId)
-            ids.push(targetId);
+        if (targetId) ids.push(targetId);
     }
 
     if (!ids.length) return reply("Gimme some users silly");
@@ -83,11 +77,12 @@ async function banExecutor({ msg, reply }: CommandContext<true>, args: string[],
                 reason,
                 moderator: msg.author,
                 jumpLink: msg.jumpLink,
-                color: isSoft ? ModerationColor.Light : ModerationColor.Severe,
+                color: isSoft ? ModerationColor.Light : ModerationColor.Severe
             });
 
             if (isSoft)
-                await msg.guild.removeBan(id, "soft-ban")
+                await msg.guild
+                    .removeBan(id, "soft-ban")
                     .catch(e => fails.push(`Failed to unban **<@${id}>**: \`${String(e)}\``));
         } catch (e) {
             fails.push(`Failed to ${banName} **<@${id}>**: \`${String(e)}\``);
@@ -98,19 +93,22 @@ async function banExecutor({ msg, reply }: CommandContext<true>, args: string[],
         ...restIds.map(id => doBan(id)),
         ...members.map(async member => {
             if (getHighestRolePosition(member) >= authorHighestRolePosition) {
-                fails.push(`Failed to ${banName} **${member.tag}** (${member.mention}): You can't ${banName} that person!`);
+                fails.push(
+                    `Failed to ${banName} **${member.tag}** (${member.mention}): You can't ${banName} that person!`
+                );
                 return;
             }
 
             await silently(
-                member.user.createDM()
-                    .then(dm => dm.createMessage({
+                member.user.createDM().then(dm =>
+                    dm.createMessage({
                         content: `You have been ${isSoft ? "kicked" : "banned"} from the Vencord Server by ${msg.author.tag.replaceAll("_", "\\_")}.\n## Reason:\n${toCodeblock(reasonWithMod)}`
-                    }))
+                    })
+                )
             );
 
             await doBan(member.id, member);
-        }),
+        })
     ]);
 
     let content = fails.join("\n") || `Done! ${getEmoji("BAN")}`;

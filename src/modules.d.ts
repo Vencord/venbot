@@ -3,8 +3,7 @@ declare module "__commands__" {
     export default commandsMap;
 }
 
-declare module "__modules__" {
-}
+declare module "__modules__" {}
 
 declare module "__gitData__" {
     export const gitRemote: string;

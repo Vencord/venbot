@@ -1,7 +1,9 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
+
 import { defineCommand } from "~/Commands";
 import { resolveUser } from "~/util/resolvers";
+
 import { makeGifProvider } from "./gif";
 
 defineCommand({
@@ -21,7 +23,8 @@ defineCommand({
         const buf = await fetch(user.avatarURL(isGif ? "gif" : "png", 256)).then(res => res.arrayBuffer());
         const avatarProvider = await makeGifProvider(buf, isGif);
 
-        const width = 256, height = 256;
+        const width = 256,
+            height = 256;
 
         const gif = GIFEncoder();
         const canvas = createCanvas(width, height);
@@ -47,7 +50,7 @@ defineCommand({
 
             palette ??= quantize(data, 256, {
                 format: "rgba4444",
-                oneBitAlpha: true,
+                oneBitAlpha: true
             });
 
             const index = applyPalette(data, palette, "rgba4444");
@@ -59,7 +62,7 @@ defineCommand({
                 palette,
                 delay,
                 transparent: transparentIndex !== -1,
-                transparentIndex: transparentIndex !== -1 ? transparentIndex : undefined,
+                transparentIndex: transparentIndex !== -1 ? transparentIndex : undefined
             });
         }
 
@@ -70,5 +73,5 @@ defineCommand({
         gif.finish();
 
         return reply({ files: [{ name: `anti-${user.username}.gif`, contents: gif.bytesView() as Buffer }] });
-    },
+    }
 });

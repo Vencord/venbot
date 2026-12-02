@@ -12,7 +12,7 @@ Prequisites: git, nodejs, pnpm
 
 1. Clone the repository
 2. Copy `assets/examples/config.example.toml` to `config.toml` and fill in all values. Many modules can be disabled via their `enabled` config value.
-    If you disable a module, you don't need to fill in any other config values for it.
+   If you disable a module, you don't need to fill in any other config values for it.
 
 ## Running
 

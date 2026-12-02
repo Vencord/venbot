@@ -4,8 +4,10 @@ import type { EmojiName } from "~/_types/emojis";
 export { EmojiName };
 
 import { readdir, readFile } from "fs/promises";
-import { ApplicationEmoji } from "oceanic.js";
 import { join } from "path";
+
+import { ApplicationEmoji } from "oceanic.js";
+
 import { ASSET_DIR } from "~/constants";
 import { Vaius } from "~/Vaius";
 

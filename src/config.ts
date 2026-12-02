@@ -2,7 +2,26 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { parse as parseToml } from "toml";
-import { array, boolean, check, getDotPath, integer, maxValue, minLength, minValue, number, object, optional, picklist, pipe, record, safeParse, string, type InferOutput, type ObjectEntries } from "valibot";
+import {
+    array,
+    boolean,
+    check,
+    getDotPath,
+    integer,
+    maxValue,
+    minLength,
+    minValue,
+    number,
+    object,
+    optional,
+    picklist,
+    pipe,
+    record,
+    safeParse,
+    string,
+    type InferOutput,
+    type ObjectEntries
+} from "valibot";
 
 const configPath = join(__dirname, "..", "config.toml");
 
@@ -16,7 +35,8 @@ function enabledConfig<const TEntries extends ObjectEntries>(entries: TEntries) 
         object({ enabled: boolean(), ...entries }),
         check(
             input => !input.enabled || getMissingKeys(input, entries).length === 0,
-            issue => `Missing required values for enabled module: ${getMissingKeys(issue.input as Record<string, unknown>, entries).join(", ")}`
+            issue =>
+                `Missing required values for enabled module: ${getMissingKeys(issue.input as Record<string, unknown>, entries).join(", ")}`
         )
     );
 }
@@ -72,14 +92,19 @@ const ConfigSchema = pipe(
             bannedRoles: optional(array(string()), [])
         }),
 
-        qwen: optional(object({
-            enabled: optional(boolean(), false),
-            baseUrl: optional(string(), "http://127.0.0.1:8081/v1")
-        }), {}),
+        qwen: optional(
+            object({
+                enabled: optional(boolean(), false),
+                baseUrl: optional(string(), "http://127.0.0.1:8081/v1")
+            }),
+            {}
+        ),
 
-        braveSearch: optional(object({
-            apiKey: optionalString()
-        })),
+        braveSearch: optional(
+            object({
+                apiKey: optionalString()
+            })
+        ),
 
         modmail: enabledConfig({
             channelId: optionalString(),
@@ -139,14 +164,14 @@ function loadConfig(): InferOutput<typeof ConfigSchema> {
     try {
         contents = readFileSync(configPath, "utf-8");
     } catch {
-        throw new Error(`Failed to read config at ${configPath}. Copy assets/examples/config.example.toml to config.toml and fill it out.`);
+        throw new Error(
+            `Failed to read config at ${configPath}. Copy assets/examples/config.example.toml to config.toml and fill it out.`
+        );
     }
 
     const result = safeParse(ConfigSchema, parseToml(contents));
     if (!result.success) {
-        const issues = result.issues
-            .map(issue => `${getDotPath(issue) ?? "<root>"}: ${issue.message}`)
-            .join("\n");
+        const issues = result.issues.map(issue => `${getDotPath(issue) ?? "<root>"}: ${issue.message}`).join("\n");
 
         throw new Error(`Invalid config at ${configPath}:\n${issues}`);
     }

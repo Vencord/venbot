@@ -1,4 +1,5 @@
 import type { Message } from "oceanic.js";
+
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Millis } from "~/constants";
@@ -49,51 +50,51 @@ const toolMarkup = /<\/?(?:tool_calls?|function(?:_call)?|parameter)\b/i;
 const maxToolRounds = 4;
 
 async function complete(messages: ChatMessage[], options: Record<string, unknown>) {
-    const response = await fetchJson<{ choices: Array<{ message: AssistantMessage }> }>(
-        completionsUrl,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model, messages, ...options }),
-            signal: AbortSignal.timeout(3 * Millis.MINUTE)
-        }
-    );
+    const response = await fetchJson<{ choices: Array<{ message: AssistantMessage }> }>(completionsUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, ...options }),
+        signal: AbortSignal.timeout(3 * Millis.MINUTE)
+    });
     return response.choices[0].message;
 }
 
 async function planTask(userMessages: ChatMessage[]): Promise<string[]> {
     const availableTools = webTools.filter(tool => tool.limit > 0).map(tool => tool.definition.name);
-    const response = await complete([
+    const response = await complete(
+        [
+            {
+                role: "system",
+                content: [
+                    "Plan the work for a Discord assistant. For quick questions return an empty steps array.",
+                    "For longer tasks, split the actual work into two or three distinct steps, in order.",
+                    "Write each step as one brief first-person sentence to show the user when that step begins.",
+                    "Be specific. Only plan work the assistant can do in chat or with the available tools.",
+                    `Available tools: ${availableTools.join(", ") || "none"}`,
+                    "Do not solve the task."
+                ].join("\n")
+            },
+            ...userMessages
+        ],
         {
-            role: "system",
-            content: [
-                "Plan the work for a Discord assistant. For quick questions return an empty steps array.",
-                "For longer tasks, split the actual work into two or three distinct steps, in order.",
-                "Write each step as one brief first-person sentence to show the user when that step begins.",
-                "Be specific. Only plan work the assistant can do in chat or with the available tools.",
-                `Available tools: ${availableTools.join(", ") || "none"}`,
-                "Do not solve the task."
-            ].join("\n")
-        },
-        ...userMessages
-    ], {
-        chat_template_kwargs: { enable_thinking: false },
-        max_tokens: 200,
-        response_format: {
-            type: "json_schema",
-            json_schema: {
-                name: "task_plan",
-                schema: {
-                    type: "object",
-                    properties: {
-                        steps: { type: "array", maxItems: 3, items: { type: "string" } }
-                    },
-                    required: ["steps"],
-                    additionalProperties: false
+            chat_template_kwargs: { enable_thinking: false },
+            max_tokens: 200,
+            response_format: {
+                type: "json_schema",
+                json_schema: {
+                    name: "task_plan",
+                    schema: {
+                        type: "object",
+                        properties: {
+                            steps: { type: "array", maxItems: 3, items: { type: "string" } }
+                        },
+                        required: ["steps"],
+                        additionalProperties: false
+                    }
                 }
             }
         }
-    });
+    );
 
     const { steps } = JSON.parse(response.content ?? "{}");
     if (!Array.isArray(steps) || steps.length < 2 || steps.length > 3) {
@@ -158,7 +159,8 @@ async function generateAnswer(messages: ChatMessage[], tools: typeof webTools) {
         retriedInvalidCall = true;
         messages.push({
             role: "user",
-            content: "Please finish my original request. Call an available tool through the tool interface if needed, or answer in plain text."
+            content:
+                "Please finish my original request. Call an available tool through the tool interface if needed, or answer in plain text."
         });
     }
 
@@ -238,14 +240,19 @@ defineCommand({
                 return;
             }
 
-            timer = setTimeout(() => {
-                timer = undefined;
-                const update = formatAiResponse(msg, latest, model);
-                nextUpdateAt = Date.now() + 20 * Millis.SECOND;
-                pendingEdit = pendingEdit.then(async () => {
-                    progressMessage = await (progressMessage ? progressMessage.edit(update) : reply(update));
-                }).catch(swallow);
-            }, Math.max(0, nextUpdateAt - Date.now()));
+            timer = setTimeout(
+                () => {
+                    timer = undefined;
+                    const update = formatAiResponse(msg, latest, model);
+                    nextUpdateAt = Date.now() + 20 * Millis.SECOND;
+                    pendingEdit = pendingEdit
+                        .then(async () => {
+                            progressMessage = await (progressMessage ? progressMessage.edit(update) : reply(update));
+                        })
+                        .catch(swallow);
+                },
+                Math.max(0, nextUpdateAt - Date.now())
+            );
         }
 
         let answer: string;

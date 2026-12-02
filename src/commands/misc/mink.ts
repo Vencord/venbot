@@ -18,21 +18,19 @@ defineCommand({
     description: "minker",
     usage: null,
     async execute({ reply }) {
-        const url = await hasLocalMinkerApi()
-            ? ApiUrl.Local
-            : ApiUrl.Remote;
+        const url = (await hasLocalMinkerApi()) ? ApiUrl.Local : ApiUrl.Remote;
 
-        const minker = await fetch(url)
-            .then(r => r.ok ? r.arrayBuffer() : null);
+        const minker = await fetch(url).then(r => (r.ok ? r.arrayBuffer() : null));
 
-        if (!minker)
-            return reply("no mink :(");
+        if (!minker) return reply("no mink :(");
 
         return reply({
-            files: [{
-                name: "mink.jpeg",
-                contents: Buffer.from(minker)
-            }]
+            files: [
+                {
+                    name: "mink.jpeg",
+                    contents: Buffer.from(minker)
+                }
+            ]
         });
     }
 });

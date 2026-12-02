@@ -1,6 +1,7 @@
+import { join } from "path";
+
 import { createCanvas, GlobalFonts, Image, loadImage } from "@napi-rs/canvas";
 import { AnyGuildChannelWithoutThreads } from "oceanic.js";
-import { join } from "path";
 
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
@@ -56,7 +57,8 @@ defineCommand({
 
         const [destCaption, currentCaption] = caption.split("|").map(s => s.trim());
 
-        const DefaultCaptions = msg.channelID === "1121201005456011366" ? DefaultCaptionsGerman : DefaultCaptionsEnglish;
+        const DefaultCaptions =
+            msg.channelID === "1121201005456011366" ? DefaultCaptionsGerman : DefaultCaptionsEnglish;
 
         const image = await drawNotSupportImage({
             currentCategory: msg.channel.parent?.name || DefaultCaptions.category,
@@ -88,7 +90,6 @@ defineCommand({
         });
     }
 });
-
 
 function draw(channels: Channels) {
     const canvas = createCanvas(WIDTH, HEIGHT);
@@ -152,7 +153,6 @@ function draw(channels: Channels) {
 
     return canvas.toBuffer("image/png");
 }
-
 
 async function drawNotSupportImage(channels: Channels) {
     if (!img) {

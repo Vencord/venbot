@@ -1,7 +1,7 @@
 export const enum AnsiTextFormat {
     Normal = 0,
     Bold = 1,
-    Underline = 4,
+    Underline = 4
 }
 
 export const enum AnsiTextColor {
@@ -29,10 +29,12 @@ export const enum AnsiBackgroundColor {
 const toAnsi = (...codes: [number] | [number, number]) => `\u001b[${codes.join(";")}m`;
 const RESET = toAnsi(0);
 
-export function ansiFormatText(s: string, color?: AnsiTextColor | AnsiBackgroundColor, format: AnsiTextFormat = AnsiTextFormat.Normal) {
-    const fmt = color
-        ? toAnsi(format, color)
-        : toAnsi(format);
+export function ansiFormatText(
+    s: string,
+    color?: AnsiTextColor | AnsiBackgroundColor,
+    format: AnsiTextFormat = AnsiTextFormat.Normal
+) {
+    const fmt = color ? toAnsi(format, color) : toAnsi(format);
 
     return fmt + s + RESET;
 }

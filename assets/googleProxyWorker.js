@@ -9,12 +9,10 @@ function fail(status) {
 export default {
     async fetch(request, env) {
         const secret = request.headers.get("secret");
-        if (secret !== env.SECRET)
-            return fail(401);
+        if (secret !== env.SECRET) return fail(401);
 
         const url = new URL(request.url).searchParams.get("url");
-        if (!url)
-            return fail(404);
+        if (!url) return fail(404);
 
         return fetch(url);
     }

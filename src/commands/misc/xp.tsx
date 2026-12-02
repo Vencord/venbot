@@ -1,11 +1,13 @@
 import { SeparatorSpacingSize, User } from "oceanic.js";
+import { ComponentMessage, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
+
 import { defineCommand } from "~/Commands";
 import { db } from "~/db";
 import { getEmoji } from "~/modules/emojiManager";
 import { getLevelForXp, getRequiredXpForNextLevel, getXpForUser } from "~/modules/xp";
 import { Paginator } from "~/util/Paginator";
 import { resolveUser } from "~/util/resolvers";
-import { ComponentMessage, Container, Section, Separator, TextDisplay, Thumbnail } from "~components";
+
 import { formatCountAndName } from "../expression-tracker/commands/shared";
 
 async function buildXpEmbed(level: number, xp: number, requiredXp: number, targetUser: User, commandUser: User) {
@@ -14,11 +16,18 @@ async function buildXpEmbed(level: number, xp: number, requiredXp: number, targe
             <Container>
                 <Section accessory={<Thumbnail url={targetUser.avatarURL(undefined, 128)} />}>
                     <TextDisplay>## User XP </TextDisplay>
-                    <TextDisplay>**` Level `**   {level} {level === 67 ? "<a:Mika67:1499544593182490777>" : ""}</TextDisplay>
-                    <TextDisplay>**` XP    `**   {xp.toLocaleString()} / {requiredXp.toLocaleString()}</TextDisplay>
+                    <TextDisplay>
+                        **` Level `** {level} {level === 67 ? "<a:Mika67:1499544593182490777>" : ""}
+                    </TextDisplay>
+                    <TextDisplay>
+                        **` XP `** {xp.toLocaleString()} / {requiredXp.toLocaleString()}
+                    </TextDisplay>
                 </Section>
                 <Separator spacing={SeparatorSpacingSize.LARGE} />
-                <TextDisplay>-# {getEmoji("vennie")} {targetUser.id === commandUser.id ? "You" : targetUser.username} will need `{(requiredXp - xp).toLocaleString()}` more XP to level up!</TextDisplay>
+                <TextDisplay>
+                    -# {getEmoji("vennie")} {targetUser.id === commandUser.id ? "You" : targetUser.username} will need `
+                    {(requiredXp - xp).toLocaleString()}` more XP to level up!
+                </TextDisplay>
             </Container>
         </ComponentMessage>
     );
@@ -31,14 +40,14 @@ defineCommand({
     usage: null,
     guildOnly: true,
     async execute({ msg, reply }, userResolvable) {
-        const user = await resolveUser(userResolvable) ?? msg.author;
+        const user = (await resolveUser(userResolvable)) ?? msg.author;
 
         const userXp = await getXpForUser(user);
         const level = getLevelForXp(userXp.xp);
         const requiredXp = getRequiredXpForNextLevel(userXp.xp);
 
         return reply(await buildXpEmbed(level, userXp.xp, requiredXp, user, msg.author));
-    },
+    }
 });
 
 defineCommand({
@@ -50,16 +59,12 @@ defineCommand({
     async execute({ msg, reply }) {
         const xpStats = await db
             .selectFrom("xp")
-            .select(({ fn }) => [
-                fn.countAll().as("userCount"),
-                fn.sum("xp").as("totalXp"),
-            ])
+            .select(({ fn }) => [fn.countAll().as("userCount"), fn.sum("xp").as("totalXp")])
             .orderBy("xp", "desc")
             .limit(1)
             .executeTakeFirst();
 
-        if (!xpStats)
-            return reply("No one has talked yet! Keep in mind that I only track XP from this server :3");
+        if (!xpStats) return reply("No one has talked yet! Keep in mind that I only track XP from this server :3");
 
         const PAGE_SIZE = 20;
 
@@ -79,9 +84,7 @@ defineCommand({
 
                 return formatCountAndName(
                     users.map(({ userId, xp }, idx) => {
-                        const name = userId === msg.author.id
-                            ? `**>> <@${userId}> <<**`
-                            : `<@${userId}>`;
+                        const name = userId === msg.author.id ? `**>> <@${userId}> <<**` : `<@${userId}>`;
 
                         return [`#${offset + idx + 1}`, `${name} - Level ${getLevelForXp(xp)}`];
                     })

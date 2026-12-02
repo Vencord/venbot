@@ -1,6 +1,6 @@
 import { defineCommand } from "~/Commands";
-
 import Config from "~/config";
+
 import { logUserRestriction, ModerationColor, parseUserIdsAndReason } from "./utils";
 
 defineCommand({
@@ -13,17 +13,18 @@ defineCommand({
     async execute({ msg, reply }, ...args) {
         const { ids, reason } = parseUserIdsAndReason(args);
 
-        if (!ids.length)
-            return reply("Gimme some users dummy");
+        if (!ids.length) return reply("Gimme some users dummy");
 
         const fails = [] as string[];
         const unbannedUsers = [] as string[];
-        await Promise.all(ids.map(id =>
-            msg.guild.removeBan(id, `${msg.author.tag}: ${reason}`)
-                .then(() => unbannedUsers.push(id))
-                .catch(() => fails.push(`Failed to unban <@${id}>: User not banned`))
-        ));
-
+        await Promise.all(
+            ids.map(id =>
+                msg.guild
+                    .removeBan(id, `${msg.author.tag}: ${reason}`)
+                    .then(() => unbannedUsers.push(id))
+                    .catch(() => fails.push(`Failed to unban <@${id}>: User not banned`))
+            )
+        );
 
         let content = fails.join("\n") || "Done!";
         if (unbannedUsers.length) {
@@ -46,7 +47,7 @@ defineCommand({
                 reason,
                 moderator: msg.author,
                 jumpLink: msg.jumpLink,
-                color: ModerationColor.Positive,
+                color: ModerationColor.Positive
             });
         }
 

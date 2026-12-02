@@ -1,4 +1,5 @@
 import { join } from "path";
+
 import * as v from "valibot";
 
 import { defineCommand } from "~/Commands";
@@ -7,10 +8,13 @@ import { run, silently } from "~/util/functions";
 import { loadContentCollection } from "~/util/markdown";
 import { toInlineCode } from "~/util/text";
 
-export const SupportInstructions = Object.create(null) as Record<string, {
-    content: string;
-    emoji: string;
-}>;
+export const SupportInstructions = Object.create(null) as Record<
+    string,
+    {
+        content: string;
+        emoji: string;
+    }
+>;
 export const SupportTagList = [] as string[][];
 
 defineCommand({
@@ -23,9 +27,7 @@ defineCommand({
 
         if (guide.length === 0 || (guide.length === 1 && ["help", "list"].includes(guide[0])))
             return reply(
-                SupportTagList
-                    .map(n => `${toInlineCode(SupportInstructions[n[0]].emoji)} ` + n.join(", "))
-                    .join("\n")
+                SupportTagList.map(n => `${toInlineCode(SupportInstructions[n[0]].emoji)} ` + n.join(", ")).join("\n")
             );
 
         let { content } = SupportInstructions[guide.join(" ").toLowerCase()] ?? {};
@@ -41,7 +43,7 @@ defineCommand({
             messageReference: { messageID: msg.referencedMessage?.id ?? msg.id },
             allowedMentions: { repliedUser: !!msg.referencedMessage }
         });
-    },
+    }
 });
 
 const FrontMatterSchema = v.object({
@@ -57,7 +59,11 @@ const FrontMatterSchema = v.object({
 run(async () => {
     const supportDir = join(ASSET_DIR, "support");
 
-    for (const { file, frontmatter: { emoji, aliases }, content } of await loadContentCollection(supportDir, FrontMatterSchema)) {
+    for (const {
+        file,
+        frontmatter: { emoji, aliases },
+        content
+    } of await loadContentCollection(supportDir, FrontMatterSchema)) {
         const name = file.slice(0, -3).toLowerCase();
         const names = [name];
         const data = { content, emoji };

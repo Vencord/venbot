@@ -1,8 +1,9 @@
 import { execFile } from "child_process";
-import esbuild from "esbuild";
 import { readdir } from "fs/promises";
 import { join } from "path";
 import { promisify } from "util";
+
+import esbuild from "esbuild";
 
 const execFileP = promisify(execFile);
 
@@ -31,13 +32,13 @@ const gitDataPlugin = {
         build.onResolve({ filter }, args => ({ path: args.path, namespace }));
 
         build.onLoad({ filter, namespace }, async () => {
-            const remote = process.env.GIT_REMOTE ?? await getGitRemote();
-            const commitHash = process.env.GIT_COMMIT_HASH ?? await getGitCommitHash();
+            const remote = process.env.GIT_REMOTE ?? (await getGitRemote());
+            const commitHash = process.env.GIT_COMMIT_HASH ?? (await getGitCommitHash());
 
             return {
                 contents: [
                     `export const gitRemote = ${JSON.stringify(remote)};`,
-                    `export const gitCommitHash = ${JSON.stringify(commitHash)};`,
+                    `export const gitCommitHash = ${JSON.stringify(commitHash)};`
                 ].join("\n"),
                 loader: "js"
             };
@@ -53,7 +54,7 @@ const makeAllPackagesExternalPlugin = {
     setup(build) {
         const filter = /^[^./|~]|^\.[^./]|^\.\.[^/]/; // Must not start with "/" or "./" or "../"
         build.onResolve({ filter }, args => ({ path: args.path, external: true }));
-    },
+    }
 };
 
 /**
@@ -65,8 +66,7 @@ async function readDirRecursive(dir, base = "") {
     return Promise.all(
         children.map(async c => {
             const fullName = join(base, c.name);
-            if (c.isDirectory())
-                return await readDirRecursive(join(dir, c.name), fullName);
+            if (c.isDirectory()) return await readDirRecursive(join(dir, c.name), fullName);
 
             return fullName;
         })
@@ -76,12 +76,14 @@ async function readDirRecursive(dir, base = "") {
 /**
  * @type {(files: string[], baseDir?: string) => string}
  */
-const makeImportAllCode = (files, baseDir = "") => files.map(f => `require("./${baseDir}${f.replace(/\.[cm]?[tj]sx?$/, "")}")`).join("\n");
+const makeImportAllCode = (files, baseDir = "") =>
+    files.map(f => `require("./${baseDir}${f.replace(/\.[cm]?[tj]sx?$/, "")}")`).join("\n");
 
 /**
  * @type {(dir: string, baseDir?: string) => Promise<string>}
  */
-const makeImportDirRecursiveCode = (dir, baseDir) => readDirRecursive(dir).then(files => makeImportAllCode(files, baseDir));
+const makeImportDirRecursiveCode = (dir, baseDir) =>
+    readDirRecursive(dir).then(files => makeImportAllCode(files, baseDir));
 
 /**
  * @type {(namespace: string, withCategories?: boolean) => esbuild.Plugin}
@@ -92,10 +94,7 @@ const includeDirPlugin = namespace => ({
         const filter = new RegExp(`^__${namespace}__$`);
         const dir = `src/${namespace}`;
 
-        build.onResolve(
-            { filter },
-            args => ({ path: args.path, namespace })
-        );
+        build.onResolve({ filter }, args => ({ path: args.path, namespace }));
 
         build.onLoad({ filter, namespace }, async args => {
             if (namespace === "commands") {

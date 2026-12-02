@@ -1,4 +1,3 @@
-
 import { BotState } from "~/db/botState";
 import { debounce, silently } from "~/util/functions";
 import { Vaius } from "~/Vaius";
@@ -8,9 +7,11 @@ const StickyStates = new Map<string, StickyState>();
 export class StickyState {
     isDestroyed = false;
 
-    constructor(public channelId: string, public lastMessageId: string | null = null) {
-        if (BotState.stickies[channelId]?.enabled)
-            this.createDebouncer();
+    constructor(
+        public channelId: string,
+        public lastMessageId: string | null = null
+    ) {
+        if (BotState.stickies[channelId]?.enabled) this.createDebouncer();
     }
 
     static getOrCreate(channelId: string) {
@@ -24,7 +25,7 @@ export class StickyState {
         return sticky;
     }
 
-    public repostMessage() { }
+    public repostMessage() {}
 
     public async createDebouncer() {
         const delayMs = BotState.stickies[this.channelId]?.delayMs;
@@ -45,7 +46,7 @@ export class StickyState {
             content: `${content}\n-# This is an automated sticky message.`,
             allowedMentions: {
                 everyone: false,
-                roles: [],
+                roles: []
             }
         });
 

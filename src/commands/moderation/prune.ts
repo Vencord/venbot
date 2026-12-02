@@ -14,8 +14,7 @@ defineCommand({
         const limit = Number(amount) + 1;
         if (!limit) return reply("?");
 
-        if (limit > 200)
-            return reply("You can't delete more than 200 messages at once");
+        if (limit > 200) return reply("You can't delete more than 200 messages at once");
 
         const filter: ((msg: Message) => boolean) | undefined = run(() => {
             switch (modifier) {

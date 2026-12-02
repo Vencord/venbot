@@ -1,10 +1,12 @@
 import { AnyTextableGuildChannel, Message } from "oceanic.js";
+
 import { Millis } from "~/constants";
 import { deleteElement } from "~/util/arrays";
 import { ignoreExpectedErrors, silently } from "~/util/functions";
 import { logAutoModAction } from "~/util/logAction";
 import { until } from "~/util/time";
 import { ChannelID, MessageID, UserID } from "~/util/types";
+
 import { makeEmbedForMessage } from "./utils";
 
 interface TrackedMessage {
@@ -28,8 +30,7 @@ export async function moderateMultiChannelSpam(msg: Message<AnyTextableGuildChan
         const trackedMessages = userMessagesMap.get(msg.author.id);
         if (trackedMessages) {
             deleteElement(trackedMessages, currentMessageInfo);
-            if (!trackedMessages.length)
-                userMessagesMap.delete(msg.author.id);
+            if (!trackedMessages.length) userMessagesMap.delete(msg.author.id);
         }
     }, 5 * Millis.SECOND);
 
@@ -40,10 +41,12 @@ export async function moderateMultiChannelSpam(msg: Message<AnyTextableGuildChan
 
     if (uniqueChannels.size < 3) return false;
 
-    const res = await ignoreExpectedErrors(msg.guild.editMember(msg.author.id, {
-        communicationDisabledUntil: until(1 * Millis.HOUR),
-        reason: "Messaged >=3 different channels within 5 seconds"
-    }));
+    const res = await ignoreExpectedErrors(
+        msg.guild.editMember(msg.author.id, {
+            communicationDisabledUntil: until(1 * Millis.HOUR),
+            reason: "Messaged >=3 different channels within 5 seconds"
+        })
+    );
 
     // If this is a scam bot (likely), the ocr mod may already have kicked the member, so editMember will
     // fail with Unknown Member. Safe to ignore
@@ -53,8 +56,8 @@ export async function moderateMultiChannelSpam(msg: Message<AnyTextableGuildChan
             embeds: [makeEmbedForMessage(msg)]
         });
 
-    await Promise.all(trackedMessages.map(m =>
-        silently(msg.client.rest.channels.deleteMessage(m.channelID, m.messageID)))
+    await Promise.all(
+        trackedMessages.map(m => silently(msg.client.rest.channels.deleteMessage(m.channelID, m.messageID)))
     );
 
     return true;

@@ -1,17 +1,19 @@
 import { CreateMessageOptions, MessageFlags } from "oceanic.js";
+import { CommandStringOption } from "~components";
 
 import { registerChatInputCommand } from "~/SlashCommands";
-import { CommandStringOption } from "~components";
 
 registerChatInputCommand(
     {
         name: "say",
         description: "say",
         defaultMemberPermissions: "0",
-        options: <>
-            <CommandStringOption name="content" description="content" required />
-            <CommandStringOption name="reply-to" description="reply" required={false} />
-        </>
+        options: (
+            <>
+                <CommandStringOption name="content" description="content" required />
+                <CommandStringOption name="reply-to" description="reply" required={false} />
+            </>
+        )
     },
     {
         ownerOnly: true,
@@ -21,9 +23,11 @@ registerChatInputCommand(
 
             const data: CreateMessageOptions = {
                 content,
-                messageReference: reply ? {
-                    messageID: reply
-                } : undefined,
+                messageReference: reply
+                    ? {
+                          messageID: reply
+                      }
+                    : undefined,
                 allowedMentions: {
                     everyone: false,
                     roles: false,
@@ -41,4 +45,3 @@ registerChatInputCommand(
         }
     }
 );
-

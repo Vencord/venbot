@@ -21,8 +21,7 @@ defineCommand({
         }
 
         try {
-            if (!execSync("git pull").toString().includes("Fast-forward"))
-                return reply("Already up to date");
+            if (!execSync("git pull").toString().includes("Fast-forward")) return reply("Already up to date");
 
             const m = await reply("Updated!! Now restarting...");
             await restart(m.channelID, m.id);

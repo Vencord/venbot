@@ -1,4 +1,3 @@
-
 import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Emoji, Millis } from "~/constants";
@@ -48,21 +47,24 @@ defineCommand({
             return [rule];
         });
 
-        if (!results.length || !results.every(isNonNullish))
-            return react(Emoji.QuestionMark);
+        if (!results.length || !results.every(isNonNullish)) return react(Emoji.QuestionMark);
 
         const isReply = !!msg.referencedMessage;
 
         const options = run(() => {
-            const footer = isReply ? { text: `Auto-response invoked by ${msg.author.tag.replaceAll("_", "\\_")}` } : undefined;
+            const footer = isReply
+                ? { text: `Auto-response invoked by ${msg.author.tag.replaceAll("_", "\\_")}` }
+                : undefined;
 
             if (results.length > 3) {
                 return {
-                    embeds: [{
-                        description: `Please read the rules -> <#${rulesChannelId}>`,
-                        color: 0xdd7878,
-                        footer
-                    }]
+                    embeds: [
+                        {
+                            description: `Please read the rules -> <#${rulesChannelId}>`,
+                            color: 0xdd7878,
+                            footer
+                        }
+                    ]
                 };
             }
 
@@ -81,7 +83,7 @@ defineCommand({
 
             return msg.channel.createMessage({
                 messageReference: {
-                    messageID: msg.referencedMessage?.id ?? msg.id,
+                    messageID: msg.referencedMessage?.id ?? msg.id
                 },
                 allowedMentions: { repliedUser: isReply },
                 ...options
@@ -89,5 +91,5 @@ defineCommand({
         }
 
         reply(options);
-    },
+    }
 });

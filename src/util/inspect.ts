@@ -5,17 +5,14 @@
 import util from "util";
 
 class MultilineString {
-    constructor(public s: string) { }
+    constructor(public s: string) {}
 
     [util.inspect.custom](_depth: number, options: util.InspectContext) {
-        return [
-            "",
-            ...this.s.split("\n").map(line => options.stylize(line, "string"))
-        ].join("\n");
+        return ["", ...this.s.split("\n").map(line => options.stylize(line, "string"))].join("\n");
     }
 }
 
-function cloneAndReplace(obj: any, seen = new WeakSet) {
+function cloneAndReplace(obj: any, seen = new WeakSet()) {
     if (obj && typeof obj === "object" && !seen.has(obj)) {
         seen.add(obj);
         if (Array.isArray(obj) && obj.constructor === Array) {

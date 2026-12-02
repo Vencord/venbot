@@ -30,5 +30,5 @@ defineCommand({
         }
 
         reply(`Banned by **${actor}**: ${toCodeblock(reason)}`);
-    },
+    }
 });

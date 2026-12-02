@@ -13,6 +13,6 @@ export function File({ filename, id, spoiler }: FileProps): FileComponent {
         type: ComponentTypes.FILE,
         id,
         spoiler,
-        file: <MediaItem url={`attachment://${filename}`} />,
+        file: <MediaItem url={`attachment://${filename}`} />
     };
 }
