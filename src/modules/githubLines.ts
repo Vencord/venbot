@@ -1,7 +1,7 @@
 import { Message, MessageFlags } from "oceanic.js";
 
 import { reply } from "~/util/discord";
-import { doFetch } from "~/util/fetch";
+import { doFetch, readLimitedText } from "~/util/fetch";
 import { silently } from "~/util/functions";
 import { isTruthy } from "~/util/guards";
 import { stripIndentString, toCodeblock } from "~/util/text";
@@ -20,32 +20,7 @@ async function fetchFileText(url: string): Promise<string | null> {
 
     if (!res) return null;
 
-    const contentLength = Number(res.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > MAX_FILE_BYTES) return null;
-    if (!res.body) return "";
-
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            total += value.byteLength;
-            if (total > MAX_FILE_BYTES) {
-                await reader.cancel();
-                return null;
-            }
-
-            chunks.push(value);
-        }
-    } finally {
-        reader.releaseLock();
-    }
-
-    return Buffer.concat(chunks.map(chunk => Buffer.from(chunk))).toString("utf8");
+    return readLimitedText(res, MAX_FILE_BYTES);
 }
 
 interface GithubLineLink {

@@ -53,6 +53,42 @@ export async function doFetch(
     throw new FetchError(message, cause, res.status, res);
 }
 
+export async function readLimitedText(res: Response, maxBytes: number): Promise<string | null> {
+    const contentLength = Number(res.headers.get("content-length"));
+    if (contentLength > maxBytes) {
+        await res.body?.cancel();
+        return null;
+    }
+    if (!res.body) {
+        return "";
+    }
+
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
+
+            total += value.byteLength;
+            if (total > maxBytes) {
+                await reader.cancel();
+                return null;
+            }
+
+            chunks.push(value);
+        }
+    } finally {
+        reader.releaseLock();
+    }
+
+    return Buffer.concat(chunks).toString("utf8");
+}
+
 export async function fetchBuffer(url: Url, init?: RequestInit) {
     const res = await doFetch(url, init);
     return Buffer.from(await res.arrayBuffer());
@@ -78,16 +114,19 @@ export function makeCachedJsonFetch<T>(url: string, ttl = 5 * Millis.MINUTE) {
     );
 }
 
+export function getProxyUrl(target: Url) {
+    const url = new URL(Config.googleProxy.url);
+    url.searchParams.set("url", target.toString());
+    return url;
+}
+
 export const fetchGoogle: typeof doFetch = async (url, init?) => {
     const { secret, url: proxyUrl } = Config.googleProxy;
     if (!secret || !proxyUrl) {
         return doFetch(url, init);
     }
 
-    const finalUrl = new URL(proxyUrl);
-    finalUrl.searchParams.set("url", url.toString());
-
-    return doFetch(finalUrl, {
+    return doFetch(getProxyUrl(url), {
         ...init,
         headers: {
             ...init?.headers,
