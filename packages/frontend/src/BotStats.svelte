@@ -33,3 +33,23 @@
         Couldn't load bot stats. <a href="/stats">Try again</a>
     </p>
 {/await}
+
+<style>
+    .stats-list > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid var(--line);
+    }
+    .stats-list > div:last-child {
+        border: 0;
+    }
+    dt {
+        color: var(--muted);
+    }
+    dd {
+        margin: 0;
+        text-align: right;
+    }
+</style>

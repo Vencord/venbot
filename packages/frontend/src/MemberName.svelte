@@ -17,7 +17,7 @@
         />
     {/if}
 
-    <span>{name}</span>
+    <span class="name" title={name}>{name}</span>
 </span>
 
 <style>
@@ -33,5 +33,10 @@
         border-radius: 50%;
         flex: none;
         object-fit: cover;
+    }
+
+    .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 </style>

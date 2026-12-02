@@ -72,3 +72,121 @@
         <a href="https://vencord.dev">Vencord</a>
     </div>
 </footer>
+
+<style>
+    .wrap {
+        width: 60%;
+        max-width: 64rem;
+        margin-inline: auto;
+    }
+    header,
+    footer {
+        background: var(--surface);
+    }
+    header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+    .site-nav,
+    .nav-links,
+    .brand,
+    .intro,
+    footer .wrap {
+        display: flex;
+        align-items: center;
+    }
+    .site-nav {
+        min-height: 4.25rem;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+    .brand {
+        gap: 0.55rem;
+        font-size: 1.3rem;
+        font-weight: 750;
+        color: var(--text);
+        text-decoration: none;
+    }
+    .brand img,
+    .intro img {
+        object-fit: contain;
+    }
+    .nav-links {
+        gap: 1.2rem;
+    }
+    .nav-links a {
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .brand:hover,
+    .nav-links a:hover {
+        text-decoration: underline;
+    }
+    .nav-links a[aria-current] {
+        color: var(--purple);
+    }
+    .nav-links a:nth-child(2)[aria-current] {
+        color: var(--blue);
+    }
+    .nav-links a:nth-child(3)[aria-current] {
+        color: var(--aqua);
+    }
+    main {
+        flex: 1;
+        padding-block: 2.5rem 4rem;
+    }
+    .intro {
+        gap: 1.2rem;
+        margin-bottom: 2.5rem;
+    }
+    .intro h1 {
+        margin-bottom: 0.3rem;
+    }
+    .result p {
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+    footer .wrap {
+        gap: 1.2rem;
+        min-height: 3.5rem;
+        font-size: 0.9rem;
+    }
+
+    @media (max-width: 1200px) {
+        .wrap {
+            width: 90%;
+        }
+    }
+
+    @media (max-width: 520px) {
+        .site-nav {
+            display: grid;
+            justify-content: stretch;
+            gap: 0.25rem;
+            padding-top: 0.45rem;
+        }
+        .brand {
+            width: fit-content;
+            min-height: 44px;
+        }
+        .nav-links {
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+        .nav-links a {
+            display: grid;
+            place-items: center;
+            min-height: 44px;
+            padding-inline: 0.5rem;
+        }
+        main {
+            padding-top: 1.5rem;
+        }
+        .intro img {
+            width: 3.5rem;
+            height: 3.5rem;
+        }
+    }
+</style>

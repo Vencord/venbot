@@ -50,10 +50,25 @@
 </nav>
 
 {#if board === "xp" && !user}
+    <h2>XP leaderboard</h2>
+
+    <form class="member-search" action="/xp" method="get" role="search" aria-label="Member lookup">
+        <input
+            type="search"
+            name="user"
+            inputmode="numeric"
+            pattern={"[0-9]{17,20}"}
+            required
+            aria-label="Discord user ID"
+            title="Enter a 17 to 20 digit Discord user ID"
+            placeholder="Discord user ID"
+        />
+        <button type="submit">Look up</button>
+    </form>
+
     {#await getXp(page)}
         <p role="status">Loading XP leaderboard…</p>
     {:then data}
-        <h2>XP leaderboard</h2>
         <p class="summary">{data.userCount.toLocaleString()} members · {data.totalXp.toLocaleString()} total XP</p>
         {#if data.rows.length}
             <table>
@@ -70,7 +85,7 @@
                     {#each data.rows as row, i (row.userId)}
                         <tr>
                             <td class="rank">{data.offset + i + 1}</td>
-                            <td>
+                            <td class="name">
                                 <a href={memberLink(row.userId)}>
                                     <MemberName name={row.name} avatarUrl={row.avatarUrl} />
                                 </a>
@@ -84,7 +99,7 @@
         {:else}
             <p>{page === 1 ? "No XP has been earned yet." : "There are no members on this page."}</p>
         {/if}
-        <Pagination hasNext={data.hasNext} />
+        <Pagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} />
     {:catch}
         <p role="alert">
             Couldn't load the XP leaderboard. <a href={location.href}>Try again</a>
@@ -93,3 +108,60 @@
 {:else}
     <Expressions board={board === "xp" ? "emojis" : board} />
 {/if}
+
+<style>
+    .profile {
+        margin-bottom: 1.3rem;
+    }
+    .profile a {
+        display: inline-block;
+        margin-top: 0.5rem;
+    }
+    .xp-progress {
+        display: grid;
+        gap: 0.35rem;
+        margin-block: 0.75rem;
+        max-width: 24rem;
+    }
+    .xp-progress progress {
+        width: 100%;
+        height: 0.85rem;
+        accent-color: var(--aqua);
+    }
+
+    .board-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.2rem 1.35rem;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 1.6rem;
+    }
+    .board-tabs a {
+        display: block;
+        padding-block: 0.6rem;
+        border-bottom: 2px solid transparent;
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .board-tabs a[aria-current] {
+        color: var(--purple);
+        border-color: currentColor;
+    }
+    .board-tabs a:hover {
+        text-decoration: underline;
+    }
+
+    .member-search {
+        display: flex;
+        gap: 0.5rem;
+        width: min(100%, 28rem);
+        margin-block: 1rem;
+    }
+    .member-search input {
+        flex: 1;
+        min-width: 0;
+        min-height: 2.75rem;
+    }
+</style>

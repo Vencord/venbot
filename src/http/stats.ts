@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { FastifyInstance } from "fastify";
 import type { Member, User } from "oceanic.js";
 
-import { Millis } from "~/constants";
+import { ASSET_DIR, Millis } from "~/constants";
 import { db, ExpressionType, ExpressionUsageType } from "~/db";
 import { getXpLeaders, getXpTotals, topExpressions, topExpressionUsers } from "~/db/leaderboards";
 import { getLevelForXp, getXpForLevel, getXpForUser } from "~/modules/xp";
@@ -9,11 +12,25 @@ import { getBotStats } from "~/util/botStats";
 import { Deduper } from "~/util/Deduper";
 import { getHomeGuild } from "~/util/discord";
 import { ttlLazy } from "~/util/lazy";
+import { resolveUser } from "~/util/resolvers";
 import { Vaius } from "~/Vaius";
 
 const pageSize = 20;
 const pageSchema = { type: "integer", minimum: 1, maximum: 1000000, default: 1 };
 const memberIdSchema = { type: "string", pattern: "^[0-9]{17,20}$" };
+
+// English short names from Unicode's emoji-test.txt (Emoji 18.0), keyed without variation selectors.
+const emojiNames: Record<string, string> = JSON.parse(
+    readFileSync(join(ASSET_DIR, "unicode/emoji-names.json"), "utf8")
+);
+
+function unicodeName(id: string, name: string) {
+    if (id !== name) {
+        return null;
+    }
+
+    return emojiNames[id.replaceAll("\uFE0F", "")] ?? null;
+}
 
 const expressionBoards = {
     emojis: [ExpressionType.EMOJI, ExpressionUsageType.MESSAGE],
@@ -38,7 +55,7 @@ const serverExpressions = {
 
 const missingMembers = new Deduper<string>(5 * Millis.MINUTE);
 
-async function withUserProfiles<T extends { userId: string }>(rows: T[]) {
+async function withUserProfiles<T extends { userId: string }>(rows: T[], fallbackUserId?: string) {
     const guild = getHomeGuild();
     const accounts = new Map<string, Member | User>();
     const missing: string[] = [];
@@ -61,6 +78,13 @@ async function withUserProfiles<T extends { userId: string }>(rows: T[]) {
             if (!accounts.has(id)) {
                 missingMembers.add(id);
             }
+        }
+    }
+
+    if (fallbackUserId && !accounts.has(fallbackUserId)) {
+        const user = await resolveUser(fallbackUserId);
+        if (user) {
+            accounts.set(fallbackUserId, user);
         }
     }
 
@@ -88,19 +112,23 @@ function isDeleted(board: ExpressionBoard, id: string, name: string) {
     return !expressions.has(id);
 }
 
-function pageOf<T>(rows: T[], page: number) {
+function pagination(requestedPage: number, totalItems: number) {
+    const totalPages = Math.ceil(totalItems / pageSize);
+    const page = Math.max(1, Math.min(requestedPage, totalPages));
     return {
-        rows: rows.slice(0, pageSize),
+        page,
+        totalPages,
+        totalItems,
         offset: (page - 1) * pageSize,
-        hasNext: rows.length > pageSize
+        hasNext: page < totalPages
     };
 }
 
 async function xpLeaderboard(page: number) {
-    const leaders = await getXpLeaders((page - 1) * pageSize, pageSize + 1);
     const totals = await cachedXpTotals();
-    const result = pageOf(leaders, page);
-    const users = await withUserProfiles(result.rows);
+    const result = pagination(page, totals.userCount);
+    const leaders = await getXpLeaders(result.offset, pageSize);
+    const users = await withUserProfiles(leaders);
     return {
         ...result,
         ...totals,
@@ -113,7 +141,7 @@ async function memberProfile(id: string) {
     const tracked =
         xp > 0 || (await db.selectFrom("expressionUses").select("userId").where("userId", "=", id).executeTakeFirst());
     const level = getLevelForXp(xp);
-    const [user] = tracked ? await withUserProfiles([{ userId: id }]) : [];
+    const [user] = tracked ? await withUserProfiles([{ userId: id }], id) : [];
     return {
         id,
         name: user?.name ?? id,
@@ -130,13 +158,22 @@ async function expressionLeaderboard(board: ExpressionBoard, page: number, userI
     const ranked = userId ? await topExpressions(type, usage, userId).execute() : await serverExpressions[board]();
     const term = search.trim().toLowerCase();
     const matches = term
-        ? ranked.filter(row => row.name.toLowerCase().includes(term) || row.id.includes(term))
+        ? ranked.filter(
+              row =>
+                  row.name.toLowerCase().includes(term) ||
+                  row.id.includes(term) ||
+                  unicodeName(row.id, row.name)?.toLowerCase().includes(term)
+          )
         : ranked;
-    const offset = (page - 1) * pageSize;
-    const result = pageOf(matches.slice(offset, offset + pageSize + 1), page);
+    const result = pagination(page, matches.length);
+    const rows = matches.slice(result.offset, result.offset + pageSize);
     return {
         ...result,
-        rows: result.rows.map(row => ({ ...row, deleted: isDeleted(board, row.id, row.name) }))
+        rows: rows.map(row => ({
+            ...row,
+            unicodeName: unicodeName(row.id, row.name),
+            deleted: isDeleted(board, row.id, row.name)
+        }))
     };
 }
 
@@ -145,20 +182,20 @@ async function expressionUsers(board: ExpressionBoard, id: string, page: number)
     const expression = await db
         .selectFrom("expressions")
         .innerJoin("expressionUses", "expressions.id", "expressionUses.id")
-        .select(["expressions.id", "name", "formatType"])
+        .select(["name", "formatType"])
+        .select(({ fn }) => fn.count<number>("userId").distinct().as("userCount"))
         .where("expressions.id", "=", id)
         .where("expressionType", "=", type)
         .where("usageType", "=", usage)
+        .groupBy("expressions.id")
         .executeTakeFirst();
-    const rows = await topExpressionUsers(type, usage, id)
-        .offset((page - 1) * pageSize)
-        .limit(pageSize + 1)
-        .execute();
-    const result = pageOf(rows, page);
+    const result = pagination(page, expression?.userCount ?? 0);
+    const rows = await topExpressionUsers(type, usage, id).offset(result.offset).limit(pageSize).execute();
     return {
         ...result,
-        rows: await withUserProfiles(result.rows),
+        rows: await withUserProfiles(rows),
         name: expression?.name ?? id,
+        unicodeName: expression ? unicodeName(id, expression.name) : null,
         formatType: expression?.formatType ?? null,
         deleted: expression ? isDeleted(board, id, expression.name) : null
     };

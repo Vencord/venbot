@@ -61,7 +61,7 @@
     {#await getExpressionUsers(board, page, id)}
         <p role="status">Loading members…</p>
     {:then data}
-        <h2>{data.name} {@render status(data.deleted)}</h2>
+        <h2>{data.name} {data.unicodeName ?? ""} {@render status(data.deleted)}</h2>
 
         {#if board === "stickers" && data.formatType}
             {@const image = imageUrl(id, data.name, data.formatType, 512)}
@@ -103,7 +103,7 @@
                     {#each data.rows as row, i (row.userId)}
                         <tr>
                             <td class="rank">{data.offset + i + 1}</td>
-                            <td>
+                            <td class="name">
                                 <a href={memberLink(row.userId)}>
                                     <MemberName name={row.name} avatarUrl={row.avatarUrl} />
                                 </a>
@@ -116,7 +116,7 @@
         {:else}
             <p>No uses on this page.</p>
         {/if}
-        <Pagination hasNext={data.hasNext} />
+        <Pagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} />
     {:catch}
         <p role="alert">
             Couldn't load these members. <a href={location.href}>Try again</a>
@@ -125,7 +125,7 @@
 {:else}
     <h2>Most-used {board}</h2>
     <input
-        class="expression-search"
+        class="search-input"
         type="search"
         aria-label={`Search ${board}`}
         placeholder={`Search ${board}…`}
@@ -154,10 +154,16 @@
                         {@const image = imageUrl(row.id, row.name, row.formatType)}
                         <tr>
                             <td class="rank">{data.offset + i + 1}</td>
-                            <td>
+                            <td class="name">
                                 <a class="expression" href={"/" + board + "?" + new URLSearchParams({ id: row.id })}>
-                                    {#if image}<img src={image} alt="" width="24" height="24" loading="lazy" />{/if}
-                                    {row.name}
+                                    {#if image}
+                                        <img src={image} alt="" width="24" height="24" loading="lazy" />
+                                    {:else if row.unicodeName}
+                                        <span class="emoji-glyph" aria-hidden="true">{row.id}</span>
+                                    {/if}
+                                    <span class="expression-name" title={row.unicodeName ?? row.name}>
+                                        {row.unicodeName ?? row.name}
+                                    </span>
                                     {@render status(row.deleted)}
                                 </a>
                             </td>
@@ -171,7 +177,7 @@
         {:else}
             <p>{resultsPage === 1 ? `No ${board} have been tracked yet.` : "There are no entries on this page."}</p>
         {/if}
-        <Pagination hasNext={data.hasNext} href={resultsHref} />
+        <Pagination page={data.page} totalPages={data.totalPages} totalItems={data.totalItems} href={resultsHref} />
     {:catch}
         <p role="alert">
             Couldn't load these {board}.
@@ -179,3 +185,48 @@
         </p>
     {/await}
 {/if}
+
+<style>
+    .search-input {
+        display: block;
+        width: min(100%, 28rem);
+        min-height: 2.75rem;
+        margin-block: 1rem;
+    }
+    .expression {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+    }
+    .expression img {
+        flex: none;
+        object-fit: contain;
+    }
+    .expression-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .emoji-glyph {
+        flex: none;
+        width: 24px;
+        font-size: 1.25rem;
+        text-align: center;
+    }
+    .expression-status {
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: normal;
+    }
+    .sticker-preview {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        margin-block: 1rem;
+    }
+    .sticker-preview img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        object-fit: contain;
+    }
+</style>
