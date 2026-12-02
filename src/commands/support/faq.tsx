@@ -2,21 +2,13 @@ import { CreateMessageOptions, GuildComponentSelectMenuInteraction, InteractionT
 import { ActionRow, ComponentMessage, Container, Separator, StringOption, StringSelect, TextDisplay } from "~components";
 
 import { defineCommand } from "~/Commands";
-import { Emoji, SUPPORT_ALLOWED_CHANNELS, VENCORD_SITE } from "~/constants";
+import { Emoji, SUPPORT_ALLOWED_CHANNELS } from "~/constants";
 import { handleInteraction } from "~/SlashCommands";
-import { makeCachedJsonFetch } from "~/util/fetch";
+import { Faq, fetchFaq } from "~/util/faq";
 import { run, silently } from "~/util/functions";
 import { paginators } from "~/util/Paginator";
 import { PaginatorCv2 } from "~/util/PaginatorCv2";
 import { toInlineCode } from "~/util/text";
-
-interface Faq {
-    question: string;
-    answer: string;
-    tags: string[];
-}
-
-export const fetchFaq = makeCachedJsonFetch<Faq[]>(VENCORD_SITE + "/faq.json");
 
 export function buildFaqComponents(faq: Faq, invoker: User, options: CreateMessageOptions): CreateMessageOptions {
     return (

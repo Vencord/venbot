@@ -2,7 +2,8 @@ import { AnyTextableChannel, ComponentInteraction, ComponentTypes, InteractionTy
 
 import { handleInteraction, registerMessageCommand } from "~/SlashCommands";
 
-import { buildFaqComponents, fetchFaq } from "./faq";
+import { fetchFaq } from "~/util/faq";
+import { buildFaqComponents } from "./faq";
 import { buildIssueEmbed, findThreads } from "./knownIssues";
 import { SupportInstructions, SupportTagList } from "./support";
 
