@@ -1,5 +1,6 @@
 {
     "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "ignorePatterns": ["assets/support/*.md"],
     "tabWidth": 4,
     "semi": true,
     "printWidth": 120,
