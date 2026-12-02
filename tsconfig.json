@@ -2,23 +2,14 @@
     "compilerOptions": {
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,
-        "lib": [
-            "esnext",
-            "esnext.array",
-            "esnext.asynciterable",
-            "esnext.symbol"
-        ],
+        "lib": ["esnext", "esnext.array", "esnext.asynciterable", "esnext.symbol"],
         "module": "preserve",
         "strict": true,
         "noImplicitAny": false,
         "target": "ESNEXT",
         "paths": {
-            "~components": [
-                "./components-jsx/index.ts"
-            ],
-            "~/*": [
-                "./src/*"
-            ],
+            "~components": ["./components-jsx/index.ts"],
+            "~/*": ["./src/*"]
         },
         "skipLibCheck": true,
         "resolveJsonModule": true,
@@ -26,9 +17,5 @@
         "allowJs": true,
         "outDir": "whofuckingcaresdude"
     },
-    "include": [
-        "src/**/*",
-        "components-jsx/**/*",
-        "eslint.config.mjs"
-    ]
+    "include": ["src/**/*", "components-jsx/**/*"]
 }
