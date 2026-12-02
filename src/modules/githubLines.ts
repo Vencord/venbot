@@ -108,7 +108,7 @@ export async function handleGithubLines(msg: Message) {
             const ext = file.name.split(".").pop();
             const language = ext && /^\w+$/.test(ext) ? ext : undefined;
 
-            return `**${file.path}**\n${toCodeblock(file.content, language)}`;
+            return `**${file.path}**\n${toCodeblock(stripIndentString(file.content), language)}`;
         })
         .join("\n\n");
 
