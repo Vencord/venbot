@@ -1,12 +1,6 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "plugins": ["typescript"],
-    "jsPlugins": [
-        {
-            "name": "@stylistic",
-            "specifier": "@stylistic/eslint-plugin"
-        }
-    ],
     "categories": {
         "correctness": "off"
     },
@@ -15,13 +9,6 @@
     },
     "ignorePatterns": ["dist", "src/_types"],
     "rules": {
-        "@stylistic/spaced-comment": [
-            "error",
-            "always",
-            {
-                "markers": ["!"]
-            }
-        ],
         "yoda": "error",
         "eqeqeq": [
             "error",
