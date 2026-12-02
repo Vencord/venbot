@@ -11,7 +11,7 @@ registerMessageCommand({
     async handle(interaction) {
         const msg = interaction.data.target as Message;
 
-        const flags = MessageFlags.EPHEMERAL
+        const flags = MessageFlags.EPHEMERAL;
 
         if (!msg.attachments.size)
             return interaction.reply({ content: "No attachments found.", flags });
@@ -29,4 +29,4 @@ registerMessageCommand({
 
         return interaction.reply({ content, flags });
     }
-})
+});

@@ -56,7 +56,7 @@ async function loadResponses() {
 
 loadResponses();
 
-export function resolveAutoResponse(text: string, contentType: AutoResponseContentType, msg?: Message<AnyTextableGuildChannel>, ) {
+export function resolveAutoResponse(text: string, contentType: AutoResponseContentType, msg?: Message<AnyTextableGuildChannel>) {
     if (!text) return null;
 
     return autoResponses.find(r => {

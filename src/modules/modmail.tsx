@@ -287,7 +287,7 @@ if (enabled) {
 
                 if (getLevelForXp(xp) < SUBMISSION_MIN_LEVEL) {
                     return interaction.createMessage({
-                        content: `You need to be an active member of our community to submit plugins or snippets.`,
+                        content: "You need to be an active member of our community to submit plugins or snippets.",
                         flags: MessageFlags.EPHEMERAL
                     });
                 }

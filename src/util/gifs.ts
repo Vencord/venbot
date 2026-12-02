@@ -17,7 +17,7 @@ export async function lookupTenorURL(url: URL): Promise<string> {
     });
 
     const { results } = await fetchJson(apiUrl);
-    const gifUrl = results?.[0]?.media?.[0]?.gif?.url;;
+    const gifUrl = results?.[0]?.media?.[0]?.gif?.url;
 
     if (!gifUrl)
         throw new Error("GIF not found");
