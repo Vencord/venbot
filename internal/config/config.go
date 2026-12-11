@@ -16,7 +16,6 @@ type Config struct {
 	ApplicationID    discord.AppID               `json:"application_id"`
 	Prefixes         []string                    `json:"prefixes"`
 	GuildPrefixes    bool                        `json:"guild_prefixes"`
-	SourceURL        string                      `json:"source_url"`
 	ApplicationEmoji bool                        `json:"application_emoji"`
 	OCR              bool                        `json:"ocr"`
 	PageProxy        string                      `json:"page_proxy"`
@@ -67,9 +66,6 @@ func Load(path string) (Config, error) {
 		}
 	}
 
-	if cfg.SourceURL != "" && !validURL(cfg.SourceURL, false) {
-		return cfg, errors.New("source_url must be an HTTPS URL")
-	}
 	if cfg.PageProxy != "" && !validURL(cfg.PageProxy, false) {
 		return cfg, errors.New("page_proxy must be an HTTPS URL")
 	}

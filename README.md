@@ -10,8 +10,10 @@ Use Go 1.27. The module replaces Arikawa with a local checkout. To recreate it i
 git clone https://github.com/diamondburned/arikawa.git third_party/arikawa
 git -C third_party/arikawa switch -c feat/port e170775edee61c3297870cafd2c406ee3f393daf
 git -C third_party/arikawa apply ../../arikawa.patch
-go build -o venbotgo .
+make build
 ```
+
+`make build` converts the Git `origin` URL to an HTTPS repository link and sets `venbotgo/internal/command.sourceURL` with the Go linker's `-X` flag. The link enables `/source-code` and the Source Code button in `/stats`. A plain `go build` or a missing or unsupported remote leaves the URL empty and hides both.
 
 The patch adds installation and context fields, permissions, authorizing owners and response edit flags. It preserves false separator dividers, uses indexed multipart fields and fixes two unkeyed literals flagged by Go vet. The fork has its own Git history. Check it separately with `GOWORK=off`.
 
@@ -29,7 +31,7 @@ The patch adds installation and context fields, permissions, authorizing owners 
 | `./venbotgo -register` | Replace **all** global commands of the configured application and exit. Run only on initial setup or command changes. |
 | `./venbotgo` | Connect to the Gateway without registering commands. |
 
-Use `-config path/to/config.json` to select another config. Setting `application_emoji` to true enables listing and uploading missing bundled icons for this app on startup. Text and Unicode fallbacks work without uploads. Set `source_url` to the actual HTTPS repository URL to enable `source-code` and the stats link.
+Use `-config path/to/config.json` to select another config. Setting `application_emoji` to true enables listing and uploading missing bundled icons for this app on startup. Text and Unicode fallbacks work without uploads.
 
 ## Providers and privacy
 

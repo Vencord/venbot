@@ -2,7 +2,6 @@
     "application_id": "0",
     "prefixes": ["vg!"],
     "guild_prefixes": false,
-    "source_url": "",
     "application_emoji": false,
     "ocr": true,
     "page_proxy": "",

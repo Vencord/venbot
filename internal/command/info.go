@@ -12,11 +12,11 @@ import (
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
-
-	"venbotgo/internal/config"
 )
 
-func (r *Registry) addInfo(cfg config.Config) {
+var sourceURL string
+
+func (r *Registry) addInfo() {
 	r.add(Command{
 		Name:        "help",
 		Category:    "Info",
@@ -44,7 +44,7 @@ func (r *Registry) addInfo(cfg config.Config) {
 		Run:         r.stats,
 	})
 
-	if cfg.SourceURL != "" {
+	if sourceURL != "" {
 		r.add(Command{
 			Name:        "source-code",
 			Category:    "Info",
@@ -52,7 +52,7 @@ func (r *Registry) addInfo(cfg config.Config) {
 			Description: "Get the source code for this bot",
 
 			Run: func(context.Context, Input) api.SendMessageData {
-				return text("I am free software! You can find my Source code at " + cfg.SourceURL)
+				return text("I am free software! You can find my Source code at " + sourceURL)
 			},
 		})
 	}
@@ -206,13 +206,13 @@ func (r *Registry) stats(context.Context, Input) api.SendMessageData {
 		len(r.Commands),
 	)
 
-	if r.sourceURL == "" {
+	if sourceURL == "" {
 		return components(display(summary))
 	}
 
 	return components(display(summary), &discord.ActionRowComponent{
 		&discord.ButtonComponent{
-			Style: discord.LinkButtonStyle(r.sourceURL),
+			Style: discord.LinkButtonStyle(sourceURL),
 			Label: "Source Code",
 		},
 	})

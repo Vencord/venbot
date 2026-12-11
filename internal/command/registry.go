@@ -73,29 +73,27 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 }
 
 type Registry struct {
-	images    chan struct{}
-	Emoji     map[string]discord.Emoji
-	provider  *provider.Client
-	Commands  []*Command
-	Names     map[string]*Command
-	Menus     map[string]*Command
-	sourceURL string
-	prefixes  []string
-	started   time.Time
+	images   chan struct{}
+	Emoji    map[string]discord.Emoji
+	provider *provider.Client
+	Commands []*Command
+	Names    map[string]*Command
+	Menus    map[string]*Command
+	prefixes []string
+	started  time.Time
 }
 
 func New(cfg config.Config) *Registry {
 	r := &Registry{
-		images:    make(chan struct{}, 2),
-		provider:  provider.New(),
-		Names:     make(map[string]*Command),
-		Menus:     make(map[string]*Command),
-		prefixes:  cfg.Prefixes,
-		sourceURL: cfg.SourceURL,
-		started:   time.Now(),
+		images:   make(chan struct{}, 2),
+		provider: provider.New(),
+		Names:    make(map[string]*Command),
+		Menus:    make(map[string]*Command),
+		prefixes: cfg.Prefixes,
+		started:  time.Now(),
 	}
 
-	r.addInfo(cfg)
+	r.addInfo()
 	r.addGames()
 	r.addLookups()
 	r.addUtilities(cfg)
