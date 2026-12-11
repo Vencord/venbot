@@ -64,17 +64,3 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 	}
 	return text("Attach an image or reply to one.")
 }
-
-func (r *Registry) withImages(run func(context.Context, Input) api.SendMessageData) func(context.Context, Input) api.SendMessageData {
-	return func(ctx context.Context, in Input) api.SendMessageData {
-		select {
-		case r.images <- struct{}{}:
-			defer func() {
-				<-r.images
-			}()
-			return run(ctx, in)
-		case <-ctx.Done():
-			return text("Image processing timed out.")
-		}
-	}
-}

@@ -24,6 +24,8 @@ type Input struct {
 	Attachments []discord.Attachment
 }
 
+type Handler func(context.Context, Input) api.SendMessageData
+
 type Command struct {
 	Name        string
 	Aliases     []string
@@ -39,7 +41,7 @@ type Command struct {
 	Users       []discord.UserID
 	ParsePrefix func(string) map[string]string
 	Complete    func(field, query string) []discord.StringChoice
-	Run         func(context.Context, Input) api.SendMessageData
+	Run         Handler
 }
 
 func (c *Command) Allows(id discord.UserID) bool {
@@ -88,6 +90,7 @@ func New(cfg config.Config) *Registry {
 	r.addGames()
 	r.addLookups()
 	r.addUtilities(cfg)
+	r.addMedia()
 	if cfg.OCR {
 		r.addOCR()
 	}
