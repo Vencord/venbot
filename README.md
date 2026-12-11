@@ -31,7 +31,7 @@ The patch adds installation and context fields, permissions, authorizing owners 
 | `./venbotgo -register` | Replace **all** global commands of the configured application and exit. Run only on initial setup or command changes. |
 | `./venbotgo` | Connect to the Gateway without registering commands. |
 
-Use `-config path/to/config.toml` to select another config.
+Use `-config path/to/config.toml` to select another config. The startup invite matches Venbot and requests Administrator. The permissions in step 2 are sufficient for normal use.
 
 With `application_emoji = true`, the bot checks the Discord application's emoji on startup and uploads any missing bundled icons for Discord Status, Translate and the cooldown reaction. The default `false` skips those requests and uses text or Unicode emoji. This setting has no effect on Emoji Kitchen.
 
@@ -53,4 +53,4 @@ Qwen and Gemini receive explicitly submitted prompts, files and quotes. Qwen acc
 
 Set `bot.ocr` to true with Tesseract on PATH and English language data installed. OCR runs locally. OCR interactions are ephemeral. Prefix replies are visible in their channel. User installs in other DMs, group DMs and guilds without the bot only receive interaction data. Discord's [Use External Apps permission](https://docs.discord.com/developers/topics/permissions) can require ephemeral replies.
 
-Use `/help` or `vg!help` to browse enabled commands, aliases and usage. Cooldowns are shared across entry points for 10 seconds, or 30 seconds for AI. Within 10 minutes, edit a prefix command after its cooldown to update its reply, or react to the reply with ❌ or 🗑️ to delete it. Discord [does not allow removing the Components V2 flag](https://docs.discord.com/developers/resources/message), so changing a V2 reply to a legacy response replaces it.
+Use `/help` or `vg!help` to browse enabled commands, aliases and usage. Cooldowns are shared across entry points for 10 seconds, or 30 seconds for AI. The application or team owner and members with Manage Messages bypass cooldowns. Command allowlists still apply. Within 10 minutes, edit a prefix command after its cooldown to update its reply, or react to the reply with ❌ or 🗑️ to delete it. Discord [does not allow removing the Components V2 flag](https://docs.discord.com/developers/resources/message), so changing a V2 reply to a legacy response replaces it.

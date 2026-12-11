@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -19,6 +20,8 @@ import (
 
 type bot struct {
 	appID    discord.AppID
+	ownerID  discord.UserID
+	managers guildManagers
 	client   *api.Client
 	registry *command.Registry
 	cfg      config.Bot
@@ -33,8 +36,12 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 	}
 
 	var intents gateway.Intents
+	if !register {
+		intents = gateway.IntentGuilds
+	}
+
 	if !register && len(cfg.Prefixes) > 0 {
-		intents = gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
+		intents |= gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
 		if cfg.GuildPrefixes {
 			intents |= gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentMessageContent
 		}
@@ -44,10 +51,25 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 	defer cancel()
 
 	s := session.NewWithIntents("Bot "+cfg.Token, intents)
-	var appID discord.AppID
+
+	b := &bot{
+		client:   s.Client,
+		cfg:      cfg,
+		registry: registry,
+		work:     make(chan struct{}, 16),
+		state:    newRecent(),
+	}
+
+	if !register && cfg.GuildPrefixes && len(cfg.Prefixes) > 0 {
+		b.managers.track(s)
+	}
+
+	var guildCount int
 	removeReady := s.AddSyncHandler(func(ready *gateway.ReadyEvent) {
 		if ready.User.Bot {
-			appID = ready.Application.ID
+			b.appID = ready.Application.ID
+			registry.BotUser = ready.User
+			guildCount = len(ready.Guilds)
 		}
 	})
 
@@ -58,13 +80,13 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 	}
 	defer s.Close()
 
-	if !appID.IsValid() {
+	if !b.appID.IsValid() {
 		return errors.New("missing bot application ID in gateway ready event")
 	}
 
 	client := s.Client.WithContext(setup)
 	if register {
-		if _, err := client.BulkOverwriteCommands(appID, registry.Registration()); err != nil {
+		if _, err := client.BulkOverwriteCommands(b.appID, registry.Registration()); err != nil {
 			report("registration", err)
 			return errors.New("could not register global commands")
 		}
@@ -72,19 +94,19 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		return nil
 	}
 
+	var app discord.Application
+	if err := client.RequestJSON(&app, "GET", api.Endpoint+"oauth2/applications/@me"); err != nil {
+		report("application owner lookup", err)
+	} else if app.Team != nil && app.Team.OwnerID.IsValid() {
+		b.ownerID = app.Team.OwnerID
+	} else if app.Owner != nil {
+		b.ownerID = app.Owner.ID
+	}
+
 	if cfg.ApplicationEmoji {
-		registry.Emoji = loadEmoji(client, appID)
+		registry.Emoji = loadEmoji(client, b.appID)
 	}
 	cancel()
-
-	b := &bot{
-		appID:    appID,
-		client:   s.Client,
-		cfg:      cfg,
-		registry: registry,
-		work:     make(chan struct{}, 16),
-		state:    newRecent(),
-	}
 
 	s.AddHandler(func(event *gateway.InteractionCreateEvent) {
 		b.interaction(ctx, &event.InteractionEvent)
@@ -104,7 +126,11 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		})
 	}
 
-	log.Print("VenbotGo connected")
+	fmt.Println("hi")
+	fmt.Printf("Connected as %s (%s)\n", registry.BotUser.Tag(), registry.BotUser.ID)
+	fmt.Printf("I am in %d guilds\n", guildCount)
+	fmt.Printf("https://discord.com/oauth2/authorize?client_id=%s&permissions=8&scope=bot+applications.commands\n", b.appID)
+
 	if err := s.Wait(ctx); err != nil && ctx.Err() == nil {
 		return errors.New("gateway connection closed")
 	}
@@ -171,10 +197,12 @@ func newRecent() recent {
 
 const slowDown = "Slow down! 🐌"
 
-func (b *bot) admit(c *command.Command, user discord.UserID) string {
+func (b *bot) admit(c *command.Command, user discord.UserID, guild discord.GuildID, member *discord.Member) string {
 	if !c.Allows(user) {
 		return "You don't have access to this command."
 	}
+
+	exempt := user == b.ownerID || b.managers.canManage(guild, user, member)
 
 	state := &b.state
 	state.Lock()
@@ -204,16 +232,18 @@ func (b *bot) admit(c *command.Command, user discord.UserID) string {
 	}
 
 	key := limitKey{user, c.Name}
-	if now.Before(state.cooldowns[key]) {
+	if !exempt && now.Before(state.cooldowns[key]) {
 		return slowDown
 	}
-	if len(state.cooldowns) >= 10000 {
+	if !exempt && len(state.cooldowns) >= 10000 {
 		return "I'm busy. Try again shortly."
 	}
 
 	select {
 	case b.work <- struct{}{}:
-		state.cooldowns[key] = now.Add(c.Cooldown)
+		if !exempt {
+			state.cooldowns[key] = now.Add(c.Cooldown)
+		}
 		return ""
 	default:
 		return "I'm busy. Try again shortly."

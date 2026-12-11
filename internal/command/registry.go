@@ -73,6 +73,7 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 }
 
 type Registry struct {
+	BotUser  discord.User
 	images   chan struct{}
 	Emoji    map[string]discord.Emoji
 	provider *provider.Client

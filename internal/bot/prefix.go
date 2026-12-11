@@ -46,13 +46,14 @@ func (b *bot) prefix(content string) (prefix, alias, raw string) {
 			continue
 		}
 
+		prefix = content[:len(p)]
 		rest := strings.TrimSpace(content[len(p):])
 		split := strings.IndexFunc(rest, unicode.IsSpace)
 		if split < 0 {
-			return p, strings.ToLower(rest), ""
+			return prefix, strings.ToLower(rest), ""
 		}
 
-		return p, strings.ToLower(rest[:split]), strings.TrimSpace(rest[split:])
+		return prefix, strings.ToLower(rest[:split]), strings.TrimSpace(rest[split:])
 	}
 
 	return "", "", ""
@@ -92,7 +93,7 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		return
 	}
 
-	if reason := b.admit(c, msg.Author.ID); reason != "" {
+	if reason := b.admit(c, msg.Author.ID, msg.GuildID, member); reason != "" {
 		if reason == slowDown {
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()

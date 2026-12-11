@@ -86,7 +86,7 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 			return
 		}
 
-		if reason := b.admit(c, e.SenderID()); reason != "" {
+		if reason := b.admit(c, e.SenderID(), e.GuildID, e.Member); reason != "" {
 			reject(reason)
 			return
 		}
