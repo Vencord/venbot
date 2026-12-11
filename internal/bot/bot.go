@@ -105,10 +105,16 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 	app, err := client.CurrentApplication()
 	if err != nil {
 		report("application owner lookup", err)
-	} else if app.Team != nil && app.Team.OwnerID.IsValid() {
+		return errors.New("could not identify the application owner")
+	}
+
+	if app.Team != nil && app.Team.OwnerID.IsValid() {
 		b.ownerID = app.Team.OwnerID
 	} else if app.Owner != nil {
 		b.ownerID = app.Owner.ID
+	}
+	if !b.ownerID.IsValid() {
+		return errors.New("missing application owner ID")
 	}
 
 	cancel()
@@ -134,7 +140,7 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 	fmt.Println("hi")
 	fmt.Printf("Connected as %s (%s)\n", registry.BotUser.Tag(), registry.BotUser.ID)
 	fmt.Printf("I am in %d guilds\n", guildCount)
-	fmt.Printf("https://discord.com/oauth2/authorize?client_id=%s&permissions=8&scope=bot+applications.commands\n", b.appID)
+	fmt.Printf("https://discord.com/oauth2/authorize?client_id=%s&permissions=8&scope=bot+applications.commands\n", registry.BotUser.ID)
 
 	if err := s.Wait(ctx); err != nil && ctx.Err() == nil {
 		return errors.New("gateway connection closed")

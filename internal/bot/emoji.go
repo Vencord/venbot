@@ -35,13 +35,21 @@ func loadEmoji(client *api.Client, app discord.AppID) (map[string]discord.Emoji,
 		return nil, fmt.Errorf("list embedded emoji: %w", err)
 	}
 
+	var missing []string
 	for _, entry := range entries {
 		name := strings.TrimSuffix(entry.Name(), ".png")
-		if result[name].ID.IsValid() {
-			continue
+		if !result[name].ID.IsValid() {
+			missing = append(missing, name)
 		}
+	}
 
-		image, err := icons.ReadFile("emojis/" + entry.Name())
+	if len(missing) == 0 {
+		return result, nil
+	}
+
+	fmt.Printf("EmojiManager: (%d emojis to upload)\n", len(missing))
+	for _, name := range missing {
+		image, err := icons.ReadFile("emojis/" + name + ".png")
 		if err != nil {
 			return nil, fmt.Errorf("read emoji %s: %w", name, err)
 		}
@@ -63,5 +71,6 @@ func loadEmoji(client *api.Client, app discord.AppID) (map[string]discord.Emoji,
 		result[name] = emoji
 	}
 
+	fmt.Println("EmojiManager: Uploaded all emojis")
 	return result, nil
 }

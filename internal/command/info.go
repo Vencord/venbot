@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"os"
 	"runtime"
 	"runtime/debug"
 	"slices"
@@ -101,16 +102,29 @@ func buildVersion() string {
 	return version
 }
 
-func (r *Registry) stats(_ context.Context, in Input) api.SendMessageData {
+func residentMemory() uint64 {
+	if runtime.GOOS == "linux" {
+		data, err := os.ReadFile("/proc/self/statm")
+		if err == nil {
+			var total, resident uint64
+			if _, err := fmt.Sscan(string(data), &total, &resident); err == nil {
+				return resident * uint64(os.Getpagesize())
+			}
+		}
+	}
+
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
+	return mem.Sys - mem.HeapReleased
+}
 
+func (r *Registry) stats(_ context.Context, in Input) api.SendMessageData {
 	rows := []struct{ label, value string }{
 		{"Venbot Version", buildVersion()},
 		{"Go", inlineCode(runtime.Version())},
 		{"Up Since", fmt.Sprintf("<t:%d:R>", r.started.Unix())},
 		{"Cached Users", fmt.Sprint(in.CachedUsers)},
-		{"RAM Usage", fmt.Sprintf("%.0f MB", float64(mem.Sys-mem.HeapReleased)/(1<<20))},
+		{"RAM Usage", fmt.Sprintf("%.0f MB", float64(residentMemory())/(1<<20))},
 	}
 
 	lines := make([]string, len(rows))
