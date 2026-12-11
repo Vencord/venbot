@@ -85,6 +85,7 @@ func New(cfg config.Config) *Registry {
 	r.addInfo(cfg)
 	r.addGames()
 	r.addLookups()
+	r.addUtilities(cfg)
 	return r
 }
 

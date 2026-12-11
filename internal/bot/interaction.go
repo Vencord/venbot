@@ -68,6 +68,10 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 			return
 		}
 		in := interactionInput(e, data)
+		if data.Name == "Translate to English" && in.Quote != nil && in.Quote.Content == "" {
+			reject("The selected message has no content to translate.")
+			return
+		}
 		if data.TargetID.IsValid() && in.Target == nil && in.Quote == nil {
 			reject("Discord didn't provide the selected item.")
 			return
