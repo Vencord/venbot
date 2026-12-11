@@ -37,7 +37,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Name:        "translate",
 		Category:    "Misc",
 		Aliases:     []string{"tr", "trans", "t"},
-		Description: "Translate text between languages. If you want to change the language, use /translate",
+		Description: "Translate text between languages",
 		Usage:       "<text>",
 		Raw:         true,
 

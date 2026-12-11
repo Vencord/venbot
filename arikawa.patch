@@ -1,8 +1,16 @@
 diff --git a/api/application.go b/api/application.go
-index 167b3b5..a67a7b5 100644
+index 167b3b5..f578870 100644
 --- a/api/application.go
 +++ b/api/application.go
-@@ -22,31 +22,35 @@ func (c *Client) CurrentApplication() (*discord.Application, error) {
+@@ -15,38 +15,42 @@ func (c *Client) CurrentApplication() (*discord.Application, error) {
+ 	var app *discord.Application
+ 	return app, c.RequestJSON(
+ 		&app, "GET",
+-		Endpoint+"/oauth2/applications/@me",
++		Endpoint+"oauth2/applications/@me",
+ 	)
+ }
+ 
  // https://discord.com/developers/docs/interactions/application-commands#create-global-application-command
  // https://discord.com/developers/docs/interactions/application-commands#bulk-overwrite-guild-application-commands
  type CreateCommandData struct {
@@ -45,8 +53,8 @@ index 167b3b5..a67a7b5 100644
  	// value, false.
  	cmd.DefaultPermission = !c.NoDefaultPermission
 -	cmd.DMPermission = !c.NoDMPermission
-+	if len(c.Contexts) == 0 {
-+		cmd.DMPermission = new(!c.NoDMPermission)
++	if len(c.Contexts) == 0 && c.NoDMPermission {
++		cmd.DMPermission = new(false)
 +	}
  
  	return json.Marshal(cmd)

@@ -21,6 +21,7 @@ type helpMenus struct {
 
 type helpMenu struct {
 	owner      discord.UserID
+	guild      discord.GuildID
 	invocation string
 	page       int
 	timer      *time.Timer
@@ -33,6 +34,7 @@ func newHelp(c *command.Command, in command.Input) *helpMenu {
 
 	return &helpMenu{
 		owner:      in.Sender.ID,
+		guild:      in.GuildID,
 		invocation: in.Invocation(),
 	}
 }
@@ -87,7 +89,7 @@ func (b *bot) watchHelp(msg *discord.Message, menu *helpMenu, token string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		out := b.registry.HelpPage(menu.invocation, menu.page, true)
+		out := b.registry.HelpPage(menu.guild, menu.invocation, menu.page, true)
 		client := b.client.WithContext(ctx)
 		if token != "" {
 			client.EditInteractionResponse(b.appID, token, api.EditInteractionResponseData{
@@ -150,10 +152,12 @@ func (b *bot) navigate(
 			return "Choose a category."
 		}
 
-		page, _ = strconv.Atoi(data.Values[0])
-		if page < 1 || page > total {
+		category, err := strconv.Atoi(data.Values[0])
+		if err != nil || category < 0 || category >= total {
 			return "Choose a category."
 		}
+
+		page = category + 1
 
 	case *discord.ModalInteraction:
 		field, ok := data.Components.Find("page").(*discord.TextInputComponent)
@@ -167,7 +171,7 @@ func (b *bot) navigate(
 		}
 	}
 
-	out := b.registry.HelpPage(menu.invocation, page, false)
+	out := b.registry.HelpPage(menu.guild, menu.invocation, page, false)
 	updated := respond(api.UpdateMessage, &api.InteractionResponseData{
 		Components:      &out.Components,
 		Flags:           out.Flags,
@@ -176,6 +180,7 @@ func (b *bot) navigate(
 	if updated {
 		b.watchHelp(e.Message, &helpMenu{
 			owner:      menu.owner,
+			guild:      menu.guild,
 			invocation: menu.invocation,
 			page:       page,
 		}, e.Token)

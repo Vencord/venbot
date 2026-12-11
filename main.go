@@ -16,7 +16,7 @@ import (
 
 func main() {
 	path := flag.String("config", "config.toml", "TOML configuration file")
-	register := flag.Bool("register", false, "replace the configured application's global commands and exit")
+	register := flag.Bool("register", false, "replace home guild and global commands and exit")
 	preview := flag.Bool("commands", false, "print enabled registration payloads offline and exit")
 	flag.Parse()
 

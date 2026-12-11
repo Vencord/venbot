@@ -23,13 +23,13 @@ The patch adds installation and context fields, permissions, authorizing owners 
 2. Enable User Install with `applications.commands`. Enable Guild Install with `bot` and `applications.commands`. For guild prefixes grant View Channels, Send Messages, Read Message History, Embed Links and Attach Files. Add Reactions enables cooldown feedback. Grant Send Messages in Threads if needed.
 3. If you have no config yet, run `install -m 600 config.example.toml config.toml`. Under `[bot]`, set `token` to the bot token without the Bot prefix, or set `VENBOTGO_TOKEN`. VenbotGo reads the application ID from the Gateway READY event.
 4. By default, prefix commands like `vg!help` work only in bot DMs. To enable them in servers too, set `guild_prefixes = true` under `[bot]` and enable Message Content Intent in the portal. An empty `prefixes` array disables prefix commands everywhere. Slash commands and context menus work independently.
-5. Use the same config and provider environment for registration and normal operation. Check which bot token is active before registering. Registration replaces that bot's global commands, including any from the original Venbot.
+5. Set `home_guild_id` under `[bot]` to the server ID for instant command updates. Leave it at `0` for global registration only. **Startup replaces all commands on the configured application** in the home guild first, then globally. Use a separate application from the original Venbot.
 
 | Command | Effect |
 | --- | --- |
 | `./venbotgo -commands` | Print the enabled global registration payloads offline. No bot token required. |
-| `./venbotgo -register` | Replace **all** global commands of the configured application and exit. Run only on initial setup or command changes. |
-| `./venbotgo` | Connect to the Gateway without registering commands. |
+| `./venbotgo -register` | Register commands and exit. |
+| `./venbotgo` | Connect, sync emoji, register commands once and handle events. |
 
 Use `-config path/to/config.toml` to select another config. The startup invite matches Venbot and requests Administrator. The permissions in step 2 are sufficient for normal use.
 

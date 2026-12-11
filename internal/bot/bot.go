@@ -31,17 +31,17 @@ type bot struct {
 	sends    [256]sync.Mutex
 }
 
-func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, register bool) error {
+func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, registerOnly bool) error {
 	if cfg.Token == "" {
 		return errors.New("set bot.token in the configuration or provide VENBOTGO_TOKEN")
 	}
 
 	var intents gateway.Intents
-	if !register {
+	if !registerOnly {
 		intents = gateway.IntentGuilds
 	}
 
-	if !register && len(cfg.Prefixes) > 0 {
+	if !registerOnly && len(cfg.Prefixes) > 0 {
 		intents |= gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
 		if cfg.GuildPrefixes {
 			intents |= gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentMessageContent
@@ -62,7 +62,7 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		help:     helpMenus{active: make(map[discord.MessageID]*helpMenu)},
 	}
 
-	if !register && cfg.GuildPrefixes && len(cfg.Prefixes) > 0 {
+	if !registerOnly && cfg.GuildPrefixes && len(cfg.Prefixes) > 0 {
 		b.managers.track(s)
 	}
 
@@ -88,27 +88,27 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 	}
 
 	client := s.Client.WithContext(setup)
-	if register {
-		if _, err := client.BulkOverwriteCommands(b.appID, registry.Registration()); err != nil {
-			report("registration", err)
-			return errors.New("could not register global commands")
+	if !registerOnly {
+		registry.Emoji, err = loadEmoji(client, b.appID)
+		if err != nil {
+			return err
 		}
+	}
 
+	if err := b.registerCommands(client); err != nil {
+		return err
+	}
+	if registerOnly {
 		return nil
 	}
 
-	var app discord.Application
-	if err := client.RequestJSON(&app, "GET", api.Endpoint+"oauth2/applications/@me"); err != nil {
+	app, err := client.CurrentApplication()
+	if err != nil {
 		report("application owner lookup", err)
 	} else if app.Team != nil && app.Team.OwnerID.IsValid() {
 		b.ownerID = app.Team.OwnerID
 	} else if app.Owner != nil {
 		b.ownerID = app.Owner.ID
-	}
-
-	registry.Emoji, err = loadEmoji(client, b.appID)
-	if err != nil {
-		return err
 	}
 
 	cancel()
@@ -140,6 +140,27 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		return errors.New("gateway connection closed")
 	}
 
+	return nil
+}
+
+func (b *bot) registerCommands(client *api.Client) error {
+	if guild := b.cfg.HomeGuildID; guild.IsValid() {
+		commands, err := client.BulkOverwriteGuildCommands(b.appID, guild, b.registry.GuildRegistration())
+		if err != nil {
+			report("home guild registration", err)
+			return errors.New("could not register home guild commands, check bot.home_guild_id and the guild installation")
+		}
+
+		b.registry.RecordCommands(guild, commands)
+	}
+
+	commands, err := client.BulkOverwriteCommands(b.appID, b.registry.Registration())
+	if err != nil {
+		report("global registration", err)
+		return errors.New("could not register global commands")
+	}
+
+	b.registry.RecordCommands(0, commands)
 	return nil
 }
 

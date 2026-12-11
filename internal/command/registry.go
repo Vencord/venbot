@@ -76,26 +76,28 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 }
 
 type Registry struct {
-	BotUser    discord.User
-	images     chan struct{}
-	Emoji      map[string]discord.Emoji
-	provider   *provider.Client
-	Commands   []*Command
-	Names      map[string]*Command
-	Menus      map[string]*Command
-	prefixes   []string
-	categories []string
-	started    time.Time
+	BotUser      discord.User
+	translateIDs map[discord.GuildID]discord.CommandID
+	images       chan struct{}
+	Emoji        map[string]discord.Emoji
+	provider     *provider.Client
+	Commands     []*Command
+	Names        map[string]*Command
+	Menus        map[string]*Command
+	prefixes     []string
+	categories   []string
+	started      time.Time
 }
 
 func New(cfg config.Config) *Registry {
 	r := &Registry{
-		images:   make(chan struct{}, 2),
-		provider: provider.New(),
-		Names:    make(map[string]*Command),
-		Menus:    make(map[string]*Command),
-		prefixes: cfg.Bot.Prefixes,
-		started:  time.Now(),
+		translateIDs: make(map[discord.GuildID]discord.CommandID),
+		images:       make(chan struct{}, 2),
+		provider:     provider.New(),
+		Names:        make(map[string]*Command),
+		Menus:        make(map[string]*Command),
+		prefixes:     cfg.Bot.Prefixes,
+		started:      time.Now(),
 	}
 
 	r.addInfo()
@@ -141,20 +143,14 @@ func (r *Registry) add(c Command) {
 	}
 }
 
-func (r *Registry) Registration() []api.CreateCommandData {
+func (r *Registry) GuildRegistration() []api.CreateCommandData {
 	var commands []api.CreateCommandData
 	for _, c := range r.Commands {
 		data := api.CreateCommandData{
-			Name:             c.Name,
-			Description:      c.Description,
-			Type:             discord.ChatInputCommand,
-			Options:          c.Options,
-			IntegrationTypes: []discord.IntegrationType{discord.GuildInstall, discord.UserInstall},
-			Contexts: []discord.InteractionContext{
-				discord.GuildContext,
-				discord.BotDMContext,
-				discord.PrivateChannelContext,
-			},
+			Name:        c.Name,
+			Description: c.Description,
+			Type:        discord.ChatInputCommand,
+			Options:     c.Options,
 		}
 		commands = append(commands, data)
 
@@ -168,6 +164,29 @@ func (r *Registry) Registration() []api.CreateCommandData {
 	}
 
 	return commands
+}
+
+func (r *Registry) Registration() []api.CreateCommandData {
+	commands := r.GuildRegistration()
+	for i := range commands {
+		commands[i].IntegrationTypes = []discord.IntegrationType{discord.GuildInstall, discord.UserInstall}
+		commands[i].Contexts = []discord.InteractionContext{
+			discord.GuildContext,
+			discord.BotDMContext,
+			discord.PrivateChannelContext,
+		}
+	}
+
+	return commands
+}
+
+func (r *Registry) RecordCommands(guild discord.GuildID, commands []discord.Command) {
+	for _, cmd := range commands {
+		if cmd.Name == "translate" {
+			r.translateIDs[guild] = cmd.ID
+			return
+		}
+	}
 }
 
 func stringOption(name, description string, required bool) *discord.StringOption {

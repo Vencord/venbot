@@ -21,7 +21,7 @@ func (in Input) Invocation() string {
 func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {
 	query := in.Values["command"]
 	if query == "" {
-		return r.HelpPage(in.Invocation(), 0, false)
+		return r.HelpPage(in.GuildID, in.Invocation(), 0, false)
 	}
 
 	name := strings.ToLower(query)
@@ -42,7 +42,7 @@ func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {
 	title := strings.ToUpper(cmd.Name[:1]) + cmd.Name[1:]
 	items := []discord.Component{
 		display("## " + title),
-		display(cmd.Description),
+		display(r.description(cmd, in.GuildID)),
 		&discord.SeparatorComponent{Divider: true},
 	}
 
@@ -95,7 +95,7 @@ func (r *Registry) HelpPages() int {
 	return len(r.categories)
 }
 
-func (r *Registry) HelpPage(invocation string, page int, expired bool) api.SendMessageData {
+func (r *Registry) HelpPage(guild discord.GuildID, invocation string, page int, expired bool) api.SendMessageData {
 	hint := "Use `" + invocation + " <command>` for more information on a specific command!"
 	var items []discord.Component
 
@@ -119,7 +119,7 @@ func (r *Registry) HelpPage(invocation string, page int, expired bool) api.SendM
 		category := r.categories[page-1]
 		items = append(items,
 			display("# "+category+" Commands"),
-			display(r.commandList(category)),
+			display(r.commandList(category, guild)),
 			largeSeparator(false),
 			display(hint),
 		)
@@ -133,7 +133,7 @@ func (r *Registry) HelpPage(invocation string, page int, expired bool) api.SendM
 	for i, category := range r.categories {
 		jump.Options = append(jump.Options, discord.SelectOption{
 			Label: category + " Commands",
-			Value: strconv.Itoa(i + 1),
+			Value: strconv.Itoa(i),
 		})
 	}
 
@@ -152,7 +152,25 @@ func (r *Registry) HelpPage(invocation string, page int, expired bool) api.SendM
 	})
 }
 
-func (r *Registry) commandList(category string) string {
+func (r *Registry) description(cmd *Command, guild discord.GuildID) string {
+	if cmd.Name != "translate" {
+		return cmd.Description
+	}
+
+	id := r.translateIDs[guild]
+	if !id.IsValid() {
+		id = r.translateIDs[0]
+	}
+
+	link := "/translate"
+	if id.IsValid() {
+		link = fmt.Sprintf("</translate:%s>", id)
+	}
+
+	return cmd.Description + ". If you want to change the language, use " + link
+}
+
+func (r *Registry) commandList(category string, guild discord.GuildID) string {
 	width := 0
 	var commands []*Command
 	for _, cmd := range r.Commands {
@@ -169,7 +187,7 @@ func (r *Registry) commandList(category string) string {
 			padding = "\u200b"
 		}
 
-		rows[i] = fmt.Sprintf("`%s %-*s`%s%s", padding, width, cmd.Name, embedSpaces(3), cmd.Description)
+		rows[i] = fmt.Sprintf("`%s %-*s`%s%s", padding, width, cmd.Name, embedSpaces(3), r.description(cmd, guild))
 	}
 
 	return strings.Join(rows, "\n")
