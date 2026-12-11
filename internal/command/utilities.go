@@ -21,13 +21,13 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Name:        "discord-status",
 		Category:    "Info",
 		Aliases:     []string{"dstatus", "ds"},
-		Description: "Check if Discord incidents are happening",
+		Description: "Check if discord incidents are happening",
 		Run:         r.status,
 	})
 
 	r.add(Command{
 		Name:        "minky",
-		Category:    "Utilities",
+		Category:    "Misc",
 		Aliases:     []string{"mink", "minker"},
 		Description: "minker",
 		Run:         r.mink,
@@ -35,10 +35,10 @@ func (r *Registry) addUtilities(cfg config.Config) {
 
 	r.add(Command{
 		Name:        "translate",
-		Category:    "Utilities",
+		Category:    "Misc",
 		Aliases:     []string{"tr", "trans", "t"},
-		Description: "Translate text between languages",
-		Usage:       "<text> or reply to a message. Use /translate to choose languages.",
+		Description: "Translate text between languages. If you want to change the language, use /translate",
+		Usage:       "<text>",
 		Raw:         true,
 
 		Options: discord.CommandOptions{
@@ -69,7 +69,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 	if cfg.Wolfram.AppID != "" {
 		r.restricted(cfg.Wolfram.AllowedUsers, Command{
 			Name:        "wolfram",
-			Category:    "Utilities",
+			Category:    "Misc",
 			Aliases:     []string{"wa", "wolframalpha"},
 			Description: "Query Wolfram Alpha for computational knowledge.",
 			Usage:       "<query>",
@@ -101,10 +101,10 @@ func (r *Registry) addUtilities(cfg config.Config) {
 
 	r.add(Command{
 		Name:        "emoji-kitchen",
-		Category:    "Utilities",
+		Category:    "Misc",
 		Aliases:     []string{"cook", "kitchen", "emojikitchen"},
 		Description: "Cook up an emoji",
-		Usage:       "<emoji1> [emoji2]",
+		Usage:       "<emoji1> <emoji2>",
 
 		Options: discord.CommandOptions{
 			stringOption("first", "First emoji, or both together", true),

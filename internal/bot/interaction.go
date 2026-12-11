@@ -53,18 +53,10 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 
 		respond(api.AutocompleteResult, &api.InteractionResponseData{Choices: choices})
 
-	case *discord.ButtonInteraction:
-		out, ok := b.registry.Button(data.CustomID, e.SenderID())
-		if !ok {
-			reject(out.Content)
-			return
+	case *discord.ButtonInteraction, *discord.StringSelectInteraction, *discord.ModalInteraction:
+		if reason := b.navigate(e, respond); reason != "" {
+			reject(reason)
 		}
-
-		respond(api.UpdateMessage, &api.InteractionResponseData{
-			Components:      &out.Components,
-			Flags:           out.Flags,
-			AllowedMentions: noMentions(),
-		})
 
 	case *discord.CommandInteraction:
 		c := b.registry.Names[data.Name]
@@ -112,16 +104,22 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 		}
 
 		out := b.run(ctx, c, in)
-		if err := b.editInteraction(ctx, e, out); err != nil {
+		sent, err := b.editInteraction(ctx, e, out)
+		if err != nil {
 			report("interaction edit", err)
 			b.editInteraction(ctx, e, api.SendMessageData{
 				Content: "I couldn't send the result. Check file permissions or try a smaller input.",
 			})
+			return
+		}
+
+		if menu := newHelp(c, in); menu != nil {
+			b.watchHelp(sent, menu, e.Token)
 		}
 	}
 }
 
-func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, out api.SendMessageData) error {
+func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, out api.SendMessageData) (*discord.Message, error) {
 	edit := api.EditInteractionResponseData{
 		Flags:           out.Flags,
 		AllowedMentions: noMentions(),
@@ -141,8 +139,7 @@ func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, 
 	send, done := context.WithTimeout(ctx, 20*time.Second)
 	defer done()
 
-	_, err := b.client.WithContext(send).EditInteractionResponse(e.AppID, e.Token, edit)
-	return err
+	return b.client.WithContext(send).EditInteractionResponse(e.AppID, e.Token, edit)
 }
 
 func forcedPrivate(e *discord.InteractionEvent) bool {

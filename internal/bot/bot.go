@@ -22,6 +22,7 @@ type bot struct {
 	appID    discord.AppID
 	ownerID  discord.UserID
 	managers guildManagers
+	help     helpMenus
 	client   *api.Client
 	registry *command.Registry
 	cfg      config.Bot
@@ -58,6 +59,7 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		registry: registry,
 		work:     make(chan struct{}, 16),
 		state:    newRecent(),
+		help:     helpMenus{active: make(map[discord.MessageID]*helpMenu)},
 	}
 
 	if !register && cfg.GuildPrefixes && len(cfg.Prefixes) > 0 {
@@ -79,6 +81,7 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		return errors.New("could not open the gateway, check the bot token, connectivity and enabled intents")
 	}
 	defer s.Close()
+	defer b.help.close()
 
 	if !b.appID.IsValid() {
 		return errors.New("missing bot application ID in gateway ready event")

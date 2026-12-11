@@ -18,10 +18,10 @@ import (
 func (r *Registry) addLookups() {
 	r.add(Command{
 		Name:        "chars",
-		Category:    "Utilities",
+		Category:    "Misc",
 		Aliases:     []string{"ch", "charinfo", "char-info"},
-		Description: "Inspect the Unicode characters in a string",
-		Usage:       "<text> or reply to a message",
+		Description: "Inspect the unicode characters in a string",
+		Usage:       "<text>",
 		Raw:         true,
 		Options:     discord.CommandOptions{stringOption("text", "Text to inspect", true)},
 		Menu:        "Inspect characters",

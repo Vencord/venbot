@@ -17,7 +17,7 @@ import (
 func (r *Registry) addGames() {
 	r.add(Command{
 		Name:        "coinflip",
-		Category:    "Games",
+		Category:    "Gambling",
 		Aliases:     []string{"cf", "coin", "flip"},
 		Description: "Heads or tails?",
 		Usage:       "[bet]",
@@ -38,7 +38,7 @@ func (r *Registry) addGames() {
 
 	r.add(Command{
 		Name:        "roll",
-		Category:    "Games",
+		Category:    "Gambling",
 		Aliases:     []string{"dice", "die", "d", "d4", "d6", "d8", "d10", "d12", "d20"},
 		Description: "Roll a die",
 		Usage:       "[number of sides]",
@@ -56,7 +56,7 @@ func (r *Registry) addGames() {
 
 	r.add(Command{
 		Name:        "howgay",
-		Category:    "Games",
+		Category:    "Misc",
 		Aliases:     []string{"hg"},
 		Description: "Check how gay someone is",
 		Usage:       "[user (defaults to self)]",

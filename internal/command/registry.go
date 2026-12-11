@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -73,15 +74,16 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 }
 
 type Registry struct {
-	BotUser  discord.User
-	images   chan struct{}
-	Emoji    map[string]discord.Emoji
-	provider *provider.Client
-	Commands []*Command
-	Names    map[string]*Command
-	Menus    map[string]*Command
-	prefixes []string
-	started  time.Time
+	BotUser    discord.User
+	images     chan struct{}
+	Emoji      map[string]discord.Emoji
+	provider   *provider.Client
+	Commands   []*Command
+	Names      map[string]*Command
+	Menus      map[string]*Command
+	prefixes   []string
+	categories []string
+	started    time.Time
 }
 
 func New(cfg config.Config) *Registry {
@@ -103,6 +105,16 @@ func New(cfg config.Config) *Registry {
 
 	if cfg.Bot.OCR {
 		r.addOCR()
+	}
+
+	slices.SortFunc(r.Commands, func(a, b *Command) int {
+		return cmp.Or(cmp.Compare(a.Category, b.Category), cmp.Compare(a.Name, b.Name))
+	})
+
+	for _, c := range r.Commands {
+		if !slices.Contains(r.categories, c.Category) {
+			r.categories = append(r.categories, c.Category)
+		}
 	}
 
 	return r

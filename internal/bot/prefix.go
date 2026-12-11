@@ -144,14 +144,21 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 	}
 
 	in.Progress = func(note string) {
-		b.writeReply(ctx, msg, hash, updated, api.SendMessageData{Content: note})
+		b.writeReply(ctx, msg, hash, updated, api.SendMessageData{Content: note}, nil)
 	}
 
 	out := b.run(ctx, c, in)
-	b.writeReply(ctx, msg, hash, updated, out)
+	b.writeReply(ctx, msg, hash, updated, out, newHelp(c, in))
 }
 
-func (b *bot) writeReply(ctx context.Context, msg *discord.Message, hash [32]byte, updated time.Time, out api.SendMessageData) {
+func (b *bot) writeReply(
+	ctx context.Context,
+	msg *discord.Message,
+	hash [32]byte,
+	updated time.Time,
+	out api.SendMessageData,
+	menu *helpMenu,
+) {
 	// Serialize writes for edits of the same source, without holding a lock during provider calls.
 	lock := &b.sends[uint64(msg.ID>>22)%uint64(len(b.sends))]
 	lock.Lock()
@@ -176,6 +183,11 @@ func (b *bot) writeReply(ctx context.Context, msg *discord.Message, hash [32]byt
 		report("prefix reply", err)
 		return
 	}
+
+	if previous.id.IsValid() && previous.id != sent.ID {
+		b.help.remove(previous.id)
+	}
+	b.watchHelp(sent, menu, "")
 
 	b.state.Lock()
 	defer b.state.Unlock()
@@ -327,6 +339,8 @@ func (b *bot) reaction(ctx context.Context, event *gateway.MessageReactionAddEve
 
 	err := b.client.WithContext(ctx).DeleteMessage(event.ChannelID, event.MessageID, "")
 	if err == nil || missing(err) {
+		b.help.remove(event.MessageID)
+
 		b.state.Lock()
 		if b.state.replies[source].id == event.MessageID {
 			delete(b.state.replies, source)

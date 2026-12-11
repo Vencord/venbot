@@ -36,7 +36,7 @@ func (r *Registry) addAI(cfg config.Config) {
 		r.restricted(cfg.Qwen.AllowedUsers, Command{
 			Name:        "qwen",
 			Description: "Fry my GPU",
-			Category:    "AI",
+			Category:    "Misc",
 			Usage:       "<message, image, or text file>",
 			Raw:         true,
 			Options:     options,
@@ -50,8 +50,8 @@ func (r *Registry) addAI(cfg config.Config) {
 			Name:        "gemini",
 			Aliases:     []string{"gem", "ai", "gen", "genai", "gemma"},
 			Description: "Chat with Gemini AI",
-			Category:    "AI",
-			Usage:       "<message> [attachments]",
+			Category:    "Misc",
+			Usage:       "<message>",
 			Raw:         true,
 
 			Options: append(options, &discord.BooleanOption{

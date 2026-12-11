@@ -20,7 +20,7 @@ func (r *Registry) addOCR() {
 		Name:        "ocr",
 		Description: "Extract text from an image",
 		Usage:       "Attach an image or reply to one",
-		Category:    "Utilities",
+		Category:    "Misc",
 		Private:     true,
 		Menu:        "OCR",
 		MenuType:    discord.MessageCommand,

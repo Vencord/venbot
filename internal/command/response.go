@@ -50,8 +50,16 @@ func panel(top, bottom string) *discord.ContainerComponent {
 	}
 }
 
+func inlineCode(s string) string {
+	return "``\u200b" + strings.ReplaceAll(s, "`", "\u200b`\u200b") + "\u200b``"
+}
+
+func embedSpaces(n int) string {
+	return strings.Repeat(" \u200b", n)
+}
+
 func codeblock(s string) string {
-	return "```\n" + strings.ReplaceAll(s, "`", "`\u200b") + "\n```"
+	return "```\n" + strings.ReplaceAll(s, "`", "`\u200b") + "```"
 }
 
 func length(s string) int {

@@ -31,7 +31,7 @@ func (r *Registry) withImages(run Handler) Handler {
 func (r *Registry) addMedia() {
 	r.add(Command{
 		Name:        "blobcatcozy",
-		Category:    "Media",
+		Category:    "Misc",
 		Aliases:     []string{"bcc", "blobcat", "blob", "cat", "cozy"},
 		Description: "you wouldn't generate a cozy blobcat",
 		Usage:       "[color]",
@@ -41,9 +41,9 @@ func (r *Registry) addMedia() {
 
 	r.add(Command{
 		Name:        "gif",
-		Category:    "Media",
-		Description: "Insert a user's avatar into a GIF template",
-		Usage:       "<hammer | talking | jumpscare> [-reverse | --reverse | -r] [@user]",
+		Category:    "Misc",
+		Description: "Insert a user's avatar into a gif template",
+		Usage:       "<template (one of: hammer | talking | jumpscare)> [-reverse] <@user>",
 
 		Options: discord.CommandOptions{
 			&discord.StringOption{
@@ -66,7 +66,7 @@ func (r *Registry) addMedia() {
 
 	r.add(Command{
 		Name:        "anti",
-		Category:    "Media",
+		Category:    "Misc",
 		Description: "Overlay ❌ over someone's avatar",
 		Usage:       "<@user> [strokeWidth = 30]",
 
