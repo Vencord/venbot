@@ -3,7 +3,7 @@ package bot
 import (
 	"embed"
 	"encoding/base64"
-	"log"
+	"fmt"
 	"strings"
 
 	"github.com/diamondburned/arikawa/v3/api"
@@ -14,15 +14,15 @@ import (
 //go:embed emojis/*.png
 var icons embed.FS
 
-func loadEmoji(client *api.Client, app discord.AppID) map[string]discord.Emoji {
+func loadEmoji(client *api.Client, app discord.AppID) (map[string]discord.Emoji, error) {
 	endpoint := api.EndpointApplications + app.String() + "/emojis"
 
 	var list struct {
 		Items []discord.Emoji `json:"items"`
 	}
 	if err := client.RequestJSON(&list, "GET", endpoint); err != nil {
-		log.Print("Application emoji unavailable, using text")
-		return nil
+		report("list application emoji", err)
+		return nil, fmt.Errorf("could not load application emoji for %s", app)
 	}
 
 	result := make(map[string]discord.Emoji)
@@ -30,7 +30,11 @@ func loadEmoji(client *api.Client, app discord.AppID) map[string]discord.Emoji {
 		result[emoji.Name] = emoji
 	}
 
-	entries, _ := icons.ReadDir("emojis")
+	entries, err := icons.ReadDir("emojis")
+	if err != nil {
+		return nil, fmt.Errorf("list embedded emoji: %w", err)
+	}
+
 	for _, entry := range entries {
 		name := strings.TrimSuffix(entry.Name(), ".png")
 		if result[name].ID.IsValid() {
@@ -39,7 +43,7 @@ func loadEmoji(client *api.Client, app discord.AppID) map[string]discord.Emoji {
 
 		image, err := icons.ReadFile("emojis/" + entry.Name())
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("read emoji %s: %w", name, err)
 		}
 
 		body := map[string]string{
@@ -49,12 +53,15 @@ func loadEmoji(client *api.Client, app discord.AppID) map[string]discord.Emoji {
 
 		var emoji discord.Emoji
 		if err := client.RequestJSON(&emoji, "POST", endpoint, httputil.WithJSONBody(body)); err != nil {
-			report("application emoji upload", err)
-			continue
+			report("upload application emoji", err)
+			return nil, fmt.Errorf("could not upload application emoji %s", name)
+		}
+		if !emoji.ID.IsValid() || emoji.Name != name {
+			return nil, fmt.Errorf("invalid response for application emoji %s", name)
 		}
 
 		result[name] = emoji
 	}
 
-	return result
+	return result, nil
 }

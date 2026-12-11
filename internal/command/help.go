@@ -176,11 +176,8 @@ func (r *Registry) commandList(category string) string {
 }
 
 func (r *Registry) navigation(page int) *discord.ActionRowComponent {
-	button := func(action, icon, fallback string, disabled bool) *discord.ButtonComponent {
+	button := func(action, icon string, disabled bool) *discord.ButtonComponent {
 		emoji := r.Emoji["nav_"+icon]
-		if !emoji.ID.IsValid() {
-			emoji.Name = fallback
-		}
 
 		return &discord.ButtonComponent{
 			CustomID: discord.ComponentID("paginator:" + action),
@@ -192,10 +189,10 @@ func (r *Registry) navigation(page int) *discord.ActionRowComponent {
 
 	last := page == r.HelpPages()
 	return &discord.ActionRowComponent{
-		button("first", "first_page", "⏮️", page == 0),
-		button("prev", "chevron_left", "◀️", page == 0),
-		button("go-to-modal", "dots", "🔢", r.HelpPages() == 1),
-		button("next", "chevron_right", "▶️", last),
-		button("last", "last_page", "⏭️", last),
+		button("first", "first_page", page == 0),
+		button("prev", "chevron_left", page == 0),
+		button("go-to-modal", "dots", r.HelpPages() == 1),
+		button("next", "chevron_right", last),
+		button("last", "last_page", last),
 	}
 }

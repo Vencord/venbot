@@ -106,9 +106,11 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		b.ownerID = app.Owner.ID
 	}
 
-	if cfg.ApplicationEmoji {
-		registry.Emoji = loadEmoji(client, b.appID)
+	registry.Emoji, err = loadEmoji(client, b.appID)
+	if err != nil {
+		return err
 	}
+
 	cancel()
 
 	s.AddHandler(func(event *gateway.InteractionCreateEvent) {

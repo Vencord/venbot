@@ -2,7 +2,6 @@
 token = ""
 prefixes = ["vg!"]
 guild_prefixes = false
-application_emoji = false
 ocr = true
 
 [qwen]

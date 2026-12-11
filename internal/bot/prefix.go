@@ -102,9 +102,6 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 			client.React(msg.ChannelID, msg.ID, "🛑")
 
 			snail := b.registry.Emoji["snailcat"].APIString()
-			if snail == "" {
-				snail = "🐌"
-			}
 			client.React(msg.ChannelID, msg.ID, snail)
 		}
 

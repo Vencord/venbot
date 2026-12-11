@@ -43,11 +43,10 @@ type Config struct {
 }
 
 type Bot struct {
-	Token            string   `toml:"token" json:"-"`
-	Prefixes         []string `toml:"prefixes"`
-	GuildPrefixes    bool     `toml:"guild_prefixes"`
-	ApplicationEmoji bool     `toml:"application_emoji"`
-	OCR              bool     `toml:"ocr"`
+	Token         string   `toml:"token" json:"-"`
+	Prefixes      []string `toml:"prefixes"`
+	GuildPrefixes bool     `toml:"guild_prefixes"`
+	OCR           bool     `toml:"ocr"`
 }
 
 func Load(path string) (Config, error) {

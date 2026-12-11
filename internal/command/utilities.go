@@ -122,14 +122,6 @@ func (r *Registry) restricted(users []discord.UserID, c Command) {
 	}
 }
 
-func (r *Registry) icon(name, fallback string) string {
-	if emoji, ok := r.Emoji[name]; ok {
-		return emoji.String()
-	}
-
-	return fallback
-}
-
 func completeLanguage(field, query string) []discord.StringChoice {
 	query = strings.ToLower(query)
 
@@ -199,7 +191,7 @@ func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData 
 	detected := findLanguage(result.Source)
 	footer := fmt.Sprintf(
 		"-# %s %s -> %s",
-		r.icon("google_translate", "🌐"),
+		r.Emoji["google_translate"].String(),
 		inlineCode(" "+detected.flag+" "+detected.name+" "),
 		inlineCode(" "+target.flag+" "+target.name+" "),
 	)

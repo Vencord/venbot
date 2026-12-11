@@ -33,7 +33,7 @@ The patch adds installation and context fields, permissions, authorizing owners 
 
 Use `-config path/to/config.toml` to select another config. The startup invite matches Venbot and requests Administrator. The permissions in step 2 are sufficient for normal use.
 
-With `application_emoji = true`, the bot checks the Discord application's emoji on startup and uploads any missing bundled icons for Discord Status, Translate, help navigation and the cooldown reaction. The default `false` skips those requests and uses text or Unicode emoji. This setting has no effect on Emoji Kitchen.
+On startup, VenbotGo syncs the bundled application emoji for help, Discord Status, Translate and cooldown reactions. It uploads missing icons by name and stops if the sync fails.
 
 ## Providers and privacy
 

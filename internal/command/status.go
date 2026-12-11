@@ -45,7 +45,7 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 		summary = "### " + inlineCode("🟢") + " All Systems Operational"
 	}
 
-	header := "## " + r.icon("discord_logo", "🌐") + " [Discord Status](https://discordstatus.com)"
+	header := "## " + r.Emoji["discord_logo"].String() + " [Discord Status](https://discordstatus.com)"
 	first := panel(header, truncate(summary, 1500))
 	if incidents == nil {
 		return components(first, display("Incident history unavailable."))
