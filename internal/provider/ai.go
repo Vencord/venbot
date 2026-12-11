@@ -19,6 +19,7 @@ type Prompt struct {
 }
 
 type File struct {
+	URI  string `json:"-"`
 	MIME string `json:"mimeType"`
 	Data []byte `json:"data"`
 }
@@ -155,7 +156,13 @@ func geminiInput(p Prompt) geminiTurn {
 		turn.Parts = append(turn.Parts, map[string]any{"text": p.Text})
 	}
 	for _, file := range p.Files {
-		turn.Parts = append(turn.Parts, map[string]any{"inlineData": file})
+		if file.URI != "" {
+			turn.Parts = append(turn.Parts, map[string]any{
+				"fileData": map[string]string{"mimeType": file.MIME, "fileUri": file.URI},
+			})
+		} else {
+			turn.Parts = append(turn.Parts, map[string]any{"inlineData": file})
+		}
 	}
 	for _, match := range youtube.FindAllStringSubmatch(p.Text, 5) {
 		turn.Parts = append(turn.Parts, map[string]any{

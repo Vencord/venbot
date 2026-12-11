@@ -36,30 +36,35 @@ func New() *Client {
 var ErrTooLarge = errors.New("response too large")
 
 func (c *Client) request(req *http.Request, limit int64) ([]byte, error) {
+	data, _, err := c.exchange(req, limit)
+	return data, err
+}
+
+func (c *Client) exchange(req *http.Request, limit int64) ([]byte, http.Header, error) {
 	select {
 	case c.slots <- struct{}{}:
 		defer func() {
 			<-c.slots
 		}()
 	case <-req.Context().Done():
-		return nil, req.Context().Err()
+		return nil, nil, req.Context().Err()
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, statusError(resp.StatusCode)
+		return nil, nil, statusError(resp.StatusCode)
 	}
 	if resp.ContentLength > limit {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if int64(len(data)) > limit {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
-	return data, err
+	return data, resp.Header, err
 }
 
 func (c *Client) Download(ctx context.Context, url string, limit int64) ([]byte, error) {

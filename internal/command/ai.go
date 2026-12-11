@@ -63,7 +63,7 @@ func (r *Registry) addAI(cfg config.Config) {
 
 func (r *Registry) ask(cfg config.Config, name string) Handler {
 	return func(ctx context.Context, in Input) api.SendMessageData {
-		messages, err := r.prepare(ctx, in, name)
+		messages, err := r.prepare(ctx, in, name, cfg.GeminiKey)
 		if err != nil {
 			return text(err.Error())
 		}
@@ -158,7 +158,7 @@ func attachmentType(file discord.Attachment) string {
 	return mime
 }
 
-func (r *Registry) prepare(ctx context.Context, in Input, name string) ([]provider.Prompt, error) {
+func (r *Registry) prepare(ctx context.Context, in Input, name, geminiKey string) ([]provider.Prompt, error) {
 	quoted := promptInput{in.Values["quote"], in.QuotedFiles}
 	if in.Quote != nil {
 		quoted = promptInput{in.Quote.Content, in.Quote.Attachments}
@@ -178,8 +178,8 @@ func (r *Registry) prepare(ctx context.Context, in Input, name string) ([]provid
 					return nil, fmt.Errorf("Attachment %s is too large. Maximum size is 5MB.", file.Filename)
 				}
 				total += file.Size
-				if total > 13<<20 {
-					return nil, errors.New("Gemini attachments must total at most 13 MiB.")
+				if total > 100<<20 {
+					return nil, errors.New("Please attach at most 100 MiB across both messages.")
 				}
 			} else if strings.HasPrefix(mime, "text/") || textMIME.MatchString(mime) {
 				total += file.Size
@@ -210,11 +210,14 @@ func (r *Registry) prepare(ctx context.Context, in Input, name string) ([]provid
 	}
 	remaining := int64(32 << 10)
 	if name == "gemini" {
-		remaining = 13 << 20
+		remaining = 100 << 20
+	}
+	if name != "gemini" || total <= 13<<20 {
+		geminiKey = ""
 	}
 	var messages []provider.Prompt
 	for _, input := range inputs {
-		prompt, err := r.readPrompt(ctx, name, input, &remaining)
+		prompt, err := r.readPrompt(ctx, name, geminiKey, input, &remaining)
 		if err != nil {
 			return nil, err
 		}
@@ -223,7 +226,7 @@ func (r *Registry) prepare(ctx context.Context, in Input, name string) ([]provid
 	return messages, nil
 }
 
-func (r *Registry) readPrompt(ctx context.Context, name string, input promptInput, remaining *int64) (provider.Prompt, error) {
+func (r *Registry) readPrompt(ctx context.Context, name, geminiKey string, input promptInput, remaining *int64) (provider.Prompt, error) {
 	prompt := provider.Prompt{Text: input.text}
 	var files []inputFile
 	for _, file := range input.files {
@@ -246,7 +249,14 @@ func (r *Registry) readPrompt(ctx context.Context, name string, input promptInpu
 		}
 		*remaining -= int64(len(data))
 		if name == "gemini" {
-			prompt.Files = append(prompt.Files, provider.File{MIME: mime, Data: data})
+			part := provider.File{MIME: mime, Data: data}
+			if geminiKey != "" {
+				part, err = r.provider.Upload(ctx, geminiKey, part)
+				if err != nil {
+					return prompt, errors.New("Gemini could not process the attachment. Try again with a smaller file.")
+				}
+			}
+			prompt.Files = append(prompt.Files, part)
 			continue
 		}
 		if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
