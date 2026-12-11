@@ -42,20 +42,20 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Raw:         true,
 
 		Options: discord.CommandOptions{
-			stringOption("text", "Text to translate", true),
+			stringOption("text", "The text to translate", true),
 			&discord.StringOption{
 				OptionName:   "from",
-				Description:  "Source language (default auto-detect)",
+				Description:  "The source language (default: auto-detect)",
 				Autocomplete: true,
 			},
 			&discord.StringOption{
 				OptionName:   "to",
-				Description:  "Target language (default English)",
+				Description:  "The target language (default: English)",
 				Autocomplete: true,
 			},
 			&discord.BooleanOption{
 				OptionName:  "ephemeral",
-				Description: "Only show the response to you",
+				Description: "Whether the response should be ephemeral (only visible to you)",
 			},
 		},
 
@@ -160,13 +160,22 @@ func findLanguage(value string) language {
 	return language{flag: "🏳️", name: "Unknown Language"}
 }
 
+func missingInput(in Input, fallback string) api.SendMessageData {
+	if in.React == nil {
+		return text(fallback)
+	}
+
+	in.React("❓")
+	return api.SendMessageData{}
+}
+
 func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData {
 	value := in.Values["text"]
 	if value == "" && in.Quote != nil {
 		value = in.Quote.Content
 	}
 	if value == "" {
-		return text("The selected message has no content to translate.")
+		return missingInput(in, "The selected message has no content to translate.")
 	}
 
 	from, to := in.Values["from"], in.Values["to"]
@@ -188,10 +197,11 @@ func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData 
 	}
 
 	detected := findLanguage(result.Source)
-	footer := fmt.Sprintf("-# %s ` %s %s ` -> ` %s %s `",
+	footer := fmt.Sprintf(
+		"-# %s %s -> %s",
 		r.icon("google_translate", "🌐"),
-		detected.flag, detected.name,
-		target.flag, target.name,
+		inlineCode(" "+detected.flag+" "+detected.name+" "),
+		inlineCode(" "+target.flag+" "+target.name+" "),
 	)
 
 	if length(result.Text)+length(footer) > 4000 {
@@ -232,7 +242,7 @@ func (r *Registry) cook(ctx context.Context, in Input) api.SendMessageData {
 	}
 
 	if first == "" || second == "" {
-		return text("Give me two emoji to cook.")
+		return missingInput(in, "Give me two emoji to cook.")
 	}
 
 	image, err := r.provider.Cook(ctx, first, second)

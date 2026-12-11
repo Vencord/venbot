@@ -137,36 +137,62 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		in.Target = b.resolve(ctx, msg, in.Sender, user)
 	}
 
-	if c.Name == "qwen" || c.Name == "gemini" {
-		typing, cancel := context.WithTimeout(ctx, 2*time.Second)
-		b.client.WithContext(typing).Typing(msg.ChannelID)
-		cancel()
+	in.React = func(emoji discord.APIEmoji) {
+		react, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+
+		b.client.WithContext(react).React(msg.ChannelID, msg.ID, emoji)
 	}
 
+	sendTyping := func() {
+		typing, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+
+		b.client.WithContext(typing).Typing(msg.ChannelID)
+	}
+
+	if c.Name == "qwen" || c.Name == "gemini" {
+		sendTyping()
+	}
+
+	source := reply{
+		user:    msg.Author.ID,
+		hash:    hash,
+		updated: updated,
+	}
+
+	target := msg
 	in.Progress = func(note string) {
-		b.writeReply(ctx, msg, hash, updated, api.SendMessageData{Content: note}, nil)
+		sent := b.writeReply(ctx, msg, source, api.SendMessageData{Content: note}, nil)
+		if c.Name == "emoji-kitchen" && sent != nil {
+			target = sent
+			sendTyping()
+		}
 	}
 
 	out := b.run(ctx, c, in)
-	b.writeReply(ctx, msg, hash, updated, out, newHelp(c, in))
+	if out.Content == "" && len(out.Components) == 0 && len(out.Embeds) == 0 && len(out.Files) == 0 {
+		return
+	}
+
+	b.writeReply(ctx, target, source, out, newHelp(c, in))
 }
 
 func (b *bot) writeReply(
 	ctx context.Context,
 	msg *discord.Message,
-	hash [32]byte,
-	updated time.Time,
+	source reply,
 	out api.SendMessageData,
 	menu *helpMenu,
-) {
+) *discord.Message {
 	// Serialize writes for edits of the same source, without holding a lock during provider calls.
 	lock := &b.sends[uint64(msg.ID>>22)%uint64(len(b.sends))]
 	lock.Lock()
 	defer lock.Unlock()
 
 	previous := b.state.previous(msg.ID)
-	if updated.Before(previous.updated) {
-		return
+	if source.updated.Before(previous.updated) {
+		return nil
 	}
 
 	send, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -181,7 +207,7 @@ func (b *bot) writeReply(
 
 	if err != nil {
 		report("prefix reply", err)
-		return
+		return nil
 	}
 
 	if previous.id.IsValid() && previous.id != sent.ID {
@@ -193,15 +219,13 @@ func (b *bot) writeReply(
 	defer b.state.Unlock()
 
 	if len(b.state.replies) < 5000 || previous.id.IsValid() {
-		b.state.replies[msg.ID] = reply{
-			id:      sent.ID,
-			user:    msg.Author.ID,
-			hash:    hash,
-			updated: updated,
-			v2:      out.Flags&discord.IsComponentsV2 != 0,
-			expires: time.Now().Add(10 * time.Minute),
-		}
+		source.id = sent.ID
+		source.v2 = out.Flags&discord.IsComponentsV2 != 0
+		source.expires = time.Now().Add(10 * time.Minute)
+		b.state.replies[msg.ID] = source
 	}
+
+	return sent
 }
 
 var userNumber = regexp.MustCompile(`[0-9]{17,20}`)

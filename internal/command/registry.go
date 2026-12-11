@@ -15,6 +15,8 @@ import (
 )
 
 type Input struct {
+	CachedUsers int
+	React       func(discord.APIEmoji)
 	Progress    func(string)
 	Alias       string
 	Prefix      string

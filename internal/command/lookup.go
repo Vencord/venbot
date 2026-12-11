@@ -83,6 +83,9 @@ var intlKey = regexp.MustCompile("^[A-Z0-9_]+$")
 
 func (r *Registry) intl(ctx context.Context, in Input) api.SendMessageData {
 	key := in.Values["key"]
+	if key == "" && in.Prefix != "" {
+		return api.SendMessageData{}
+	}
 	if key == "" {
 		return text("Give me an Intl key or hash.")
 	}

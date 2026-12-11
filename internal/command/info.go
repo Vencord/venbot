@@ -69,43 +69,78 @@ func (r *Registry) completeHelp(_, query string) []discord.StringChoice {
 	return choices
 }
 
-func (r *Registry) stats(context.Context, Input) api.SendMessageData {
-	revision := "local build"
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, setting := range info.Settings {
-			switch setting.Key {
-			case "vcs.revision":
-				revision = setting.Value[:min(len(setting.Value), 12)]
-			case "vcs.modified":
-				if setting.Value == "true" {
-					revision += " (modified)"
-				}
-			}
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "local build"
+	}
+
+	var revision string
+	var modified bool
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			modified = setting.Value == "true"
 		}
 	}
 
+	if revision == "" {
+		return "local build"
+	}
+
+	version := inlineCode(revision[:min(7, len(revision))])
+	if sourceURL != "" {
+		version = fmt.Sprintf("[%s](%s/commit/%s)", version, sourceURL, revision)
+	}
+	if modified {
+		version += " (modified)"
+	}
+
+	return version
+}
+
+func (r *Registry) stats(_ context.Context, in Input) api.SendMessageData {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 
-	summary := fmt.Sprintf(
-		"## VenbotGo\nBuild `%s`\nGo `%s %s/%s`\nUp since <t:%d:R>\nHeap in use %.1f MiB\nCommands %d",
-		revision,
-		runtime.Version(),
-		runtime.GOOS,
-		runtime.GOARCH,
-		r.started.Unix(),
-		float64(mem.Alloc)/(1<<20),
-		len(r.Commands),
-	)
-
-	if sourceURL == "" {
-		return components(display(summary))
+	rows := []struct{ label, value string }{
+		{"Venbot Version", buildVersion()},
+		{"Go", inlineCode(runtime.Version())},
+		{"Up Since", fmt.Sprintf("<t:%d:R>", r.started.Unix())},
+		{"Cached Users", fmt.Sprint(in.CachedUsers)},
+		{"RAM Usage", fmt.Sprintf("%.0f MB", float64(mem.Sys-mem.HeapReleased)/(1<<20))},
 	}
 
-	return components(display(summary), &discord.ActionRowComponent{
-		&discord.ButtonComponent{
-			Style: discord.LinkButtonStyle(sourceURL),
-			Label: "Source Code",
+	lines := make([]string, len(rows))
+	for i, row := range rows {
+		label := fmt.Sprintf(" %-*s ", len("Venbot Version"), row.label)
+		lines[i] = "**" + inlineCode(label) + "**" + embedSpaces(3) + row.value
+	}
+
+	out := api.SendMessageData{
+		Embeds: []discord.Embed{
+			{
+				Author: &discord.EmbedAuthor{
+					Name: r.BotUser.Username,
+					Icon: discord.URL(r.BotUser.AvatarURL() + "?size=128"),
+				},
+				Description: strings.Join(lines, "\n"),
+			},
 		},
-	})
+	}
+
+	if sourceURL != "" {
+		out.Components = discord.TopLevelComponents{
+			&discord.ActionRowComponent{
+				&discord.ButtonComponent{
+					Style: discord.LinkButtonStyle(sourceURL),
+					Label: "Source Code",
+				},
+			},
+		}
+	}
+
+	return out
 }

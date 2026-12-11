@@ -164,6 +164,12 @@ func (b *bot) run(ctx context.Context, c *command.Command, in command.Input) (ou
 	work, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 
+	if c.Name == "stats" {
+		b.state.Lock()
+		in.CachedUsers = len(b.state.users)
+		b.state.Unlock()
+	}
+
 	out = c.Run(work, in)
 	if work.Err() != nil {
 		return api.SendMessageData{Content: "That took too long. Please try again."}

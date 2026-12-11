@@ -215,6 +215,10 @@ func (r *Registry) prepare(ctx context.Context, in Input, name, geminiKey string
 	if current.text == "" {
 		switch {
 		case len(quoted.files)+len(current.files) == 0:
+			if name == "qwen" && in.Prefix != "" {
+				return nil, fmt.Errorf("Usage: %sqwen <message, image, or text file>", in.Prefix)
+			}
+
 			return nil, errors.New("Provide a prompt or attach a file.")
 		case hasText || name == "gemini":
 			current.text = "Summarize the attached material."

@@ -35,17 +35,17 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 		}
 
 		state := title.String(strings.ReplaceAll(system.Status, "_", " "))
-		problems = append(problems, fmt.Sprintf("### `%s` %s: %s", icon, system.Name, state))
+		problems = append(problems, fmt.Sprintf("### %s %s: %s", inlineCode(icon), system.Name, state))
 	}
 
 	summary := strings.Join(problems, "\n")
 	if len(systems) == 0 {
 		summary = "System status unavailable."
 	} else if summary == "" {
-		summary = "### `🟢` All Systems Operational"
+		summary = "### " + inlineCode("🟢") + " All Systems Operational"
 	}
 
-	header := "## " + r.icon("discord_logo", "") + " [Discord Status](https://discordstatus.com)"
+	header := "## " + r.icon("discord_logo", "🌐") + " [Discord Status](https://discordstatus.com)"
 	first := panel(header, truncate(summary, 1500))
 	if incidents == nil {
 		return components(first, display("Incident history unavailable."))
@@ -67,10 +67,16 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 		}
 
 		var body strings.Builder
-		fmt.Fprintf(&body, "### `%s` [%s](https://discordstatus.com/incidents/%s)", icon, incident.Name, incident.ID)
+		fmt.Fprintf(
+			&body, "### %s [%s](https://discordstatus.com/incidents/%s)",
+			inlineCode(icon), incident.Name, incident.ID,
+		)
 
 		for _, update := range slices.Backward(incident.Updates) {
-			fmt.Fprintf(&body, "\n\n<t:%d:R> **%s** - %s", update.Created.Unix(), title.String(update.Status), update.Body)
+			fmt.Fprintf(
+				&body, "\n\n<t:%d:R> **%s** - %s",
+				update.Created.Unix(), title.String(update.Status), update.Body,
+			)
 		}
 
 		return components(first, panel("## Incidents", truncate(body.String(), 2300)))
