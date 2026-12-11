@@ -9,14 +9,19 @@ import (
 	"time"
 )
 
+const (
+	translateAPIKey = "AIzaSyDLEeFI5OtFBwYBIoK_jj5m32rZK5CkCXA"
+	tenorAPIKey     = "AIzaSyACvEq5cnT7AcHpDdj64SE3TJZRhW-iHuo"
+)
+
 type Translation struct {
 	Source string `json:"sourceLanguage"`
 	Text   string `json:"translation"`
 }
 
-func (c *Client) Translate(ctx context.Context, key, text, from, to string) (Translation, error) {
+func (c *Client) Translate(ctx context.Context, text, from, to string) (Translation, error) {
 	params := url.Values{
-		"key":                  {key},
+		"key":                  {translateAPIKey},
 		"params.client":        {"gtx"},
 		"dataTypes":            {"TRANSLATION"},
 		"query.sourceLanguage": {from},
@@ -45,9 +50,9 @@ func (c *Client) Wolfram(ctx context.Context, appID, input string) string {
 	return result
 }
 
-func (c *Client) Cook(ctx context.Context, key, first, second string) (string, error) {
+func (c *Client) Cook(ctx context.Context, first, second string) (string, error) {
 	params := url.Values{
-		"key":           {key},
+		"key":           {tenorAPIKey},
 		"client_key":    {"emoji_kitchen_funbox"},
 		"q":             {first + "_" + second},
 		"collection":    {"emoji_kitchen_v6"},

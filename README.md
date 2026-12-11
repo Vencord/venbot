@@ -35,12 +35,12 @@ Use `-config path/to/config.json` to select another config. Setting `application
 
 ## Providers and privacy
 
+Translate, the Translate to English message action and Emoji Kitchen are available to everyone. They use the same built-in API keys as Venbot. Google receives the text submitted for translation and Tenor receives the emoji pair.
+
 Each row below needs its own nonempty `access` list of quoted Discord user IDs, keyed by command name. Checks use the invoking user. An absent key, model, endpoint or allowlist disables the corresponding command and menu. Never put secrets in the JSON file.
 
 | Command | Configuration |
 | --- | --- |
-| `translate` | `VENBOTGO_TRANSLATE_KEY` for Google's translate-pa endpoint |
-| `emoji-kitchen` | `VENBOTGO_TENOR_KEY` for the Tenor Emoji Kitchen collection |
 | `wolfram` | `VENBOTGO_WOLFRAM_ID` for the Wolfram Alpha short answer API |
 | `qwen` | `qwen_url` as an OpenAI-compatible base URL ending in `/v1`, `qwen_model` and optionally `VENBOTGO_QWEN_KEY` |
 | `gemini` | `VENBOTGO_GEMINI_KEY` and an ordered `gemini_models` array of model names. The `gemma` alias selects `gemma-4-31b-it`. |

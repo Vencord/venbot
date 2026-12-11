@@ -29,8 +29,6 @@ type Config struct {
 	QwenKey          string                      `json:"-"`
 	GeminiKey        string                      `json:"-"`
 	WolframID        string                      `json:"-"`
-	TenorKey         string                      `json:"-"`
-	TranslateKey     string                      `json:"-"`
 }
 
 func Load(path string) (Config, error) {
@@ -53,8 +51,6 @@ func Load(path string) (Config, error) {
 	cfg.QwenKey = os.Getenv("VENBOTGO_QWEN_KEY")
 	cfg.GeminiKey = os.Getenv("VENBOTGO_GEMINI_KEY")
 	cfg.WolframID = os.Getenv("VENBOTGO_WOLFRAM_ID")
-	cfg.TenorKey = os.Getenv("VENBOTGO_TENOR_KEY")
-	cfg.TranslateKey = os.Getenv("VENBOTGO_TRANSLATE_KEY")
 
 	if !cfg.ApplicationID.IsValid() {
 		return cfg, errors.New("set application_id to the new Discord application's ID")

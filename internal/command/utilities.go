@@ -33,42 +33,38 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Run:         r.mink,
 	})
 
-	if cfg.TranslateKey != "" {
-		r.restricted(cfg, Command{
-			Name:        "translate",
-			Category:    "Utilities",
-			Aliases:     []string{"tr", "trans", "t"},
-			Description: "Translate text between languages",
-			Usage:       "<text> or reply to a message. Use /translate to choose languages.",
-			Raw:         true,
+	r.add(Command{
+		Name:        "translate",
+		Category:    "Utilities",
+		Aliases:     []string{"tr", "trans", "t"},
+		Description: "Translate text between languages",
+		Usage:       "<text> or reply to a message. Use /translate to choose languages.",
+		Raw:         true,
 
-			Options: discord.CommandOptions{
-				stringOption("text", "Text to translate", true),
-				&discord.StringOption{
-					OptionName:   "from",
-					Description:  "Source language (default auto-detect)",
-					Autocomplete: true,
-				},
-				&discord.StringOption{
-					OptionName:   "to",
-					Description:  "Target language (default English)",
-					Autocomplete: true,
-				},
-				&discord.BooleanOption{
-					OptionName:  "ephemeral",
-					Description: "Only show the response to you",
-				},
+		Options: discord.CommandOptions{
+			stringOption("text", "Text to translate", true),
+			&discord.StringOption{
+				OptionName:   "from",
+				Description:  "Source language (default auto-detect)",
+				Autocomplete: true,
 			},
-
-			Menu:     "Translate to English",
-			MenuType: discord.MessageCommand,
-			Complete: completeLanguage,
-
-			Run: func(ctx context.Context, in Input) api.SendMessageData {
-				return r.translate(ctx, in, cfg.TranslateKey)
+			&discord.StringOption{
+				OptionName:   "to",
+				Description:  "Target language (default English)",
+				Autocomplete: true,
 			},
-		})
-	}
+			&discord.BooleanOption{
+				OptionName:  "ephemeral",
+				Description: "Only show the response to you",
+			},
+		},
+
+		Menu:     "Translate to English",
+		MenuType: discord.MessageCommand,
+		Complete: completeLanguage,
+
+		Run: r.translate,
+	})
 
 	if cfg.WolframID != "" {
 		r.restricted(cfg, Command{
@@ -103,24 +99,20 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		})
 	}
 
-	if cfg.TenorKey != "" {
-		r.restricted(cfg, Command{
-			Name:        "emoji-kitchen",
-			Category:    "Utilities",
-			Aliases:     []string{"cook", "kitchen", "emojikitchen"},
-			Description: "Cook up an emoji",
-			Usage:       "<emoji1> [emoji2]",
+	r.add(Command{
+		Name:        "emoji-kitchen",
+		Category:    "Utilities",
+		Aliases:     []string{"cook", "kitchen", "emojikitchen"},
+		Description: "Cook up an emoji",
+		Usage:       "<emoji1> [emoji2]",
 
-			Options: discord.CommandOptions{
-				stringOption("first", "First emoji, or both together", true),
-				stringOption("second", "Second emoji", false),
-			},
+		Options: discord.CommandOptions{
+			stringOption("first", "First emoji, or both together", true),
+			stringOption("second", "Second emoji", false),
+		},
 
-			Run: func(ctx context.Context, in Input) api.SendMessageData {
-				return r.cook(ctx, in, cfg.TenorKey)
-			},
-		})
-	}
+		Run: r.cook,
+	})
 }
 
 func (r *Registry) restricted(cfg config.Config, c Command) {
@@ -169,7 +161,7 @@ func findLanguage(value string) language {
 	return language{flag: "🏳️", name: "Unknown Language"}
 }
 
-func (r *Registry) translate(ctx context.Context, in Input, key string) api.SendMessageData {
+func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData {
 	value := in.Values["text"]
 	if value == "" && in.Quote != nil {
 		value = in.Quote.Content
@@ -191,7 +183,7 @@ func (r *Registry) translate(ctx context.Context, in Input, key string) api.Send
 		return text("Choose a supported language from the suggestions.")
 	}
 
-	result, err := r.provider.Translate(ctx, key, value, source.code, target.code)
+	result, err := r.provider.Translate(ctx, value, source.code, target.code)
 	if err != nil {
 		return text("Couldn't translate that right now. Try again later.")
 	}
@@ -214,7 +206,7 @@ func (r *Registry) translate(ctx context.Context, in Input, key string) api.Send
 
 var mention = regexp.MustCompile(`^<@!?([0-9]{17,20})>$`)
 
-func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessageData {
+func (r *Registry) cook(ctx context.Context, in Input) api.SendMessageData {
 	first, second := in.Values["first"], in.Values["second"]
 	if second == "" {
 		if match := mention.FindStringSubmatch(first); match != nil {
@@ -244,7 +236,7 @@ func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessa
 		return text("Give me two emoji to cook.")
 	}
 
-	image, err := r.provider.Cook(ctx, key, first, second)
+	image, err := r.provider.Cook(ctx, first, second)
 	if err != nil {
 		return text("The kitchen is closed right now. Try again later.")
 	}

@@ -11,8 +11,6 @@
     "access": {
         "qwen": [],
         "gemini": [],
-        "wolfram": [],
-        "emoji-kitchen": [],
-        "translate": []
+        "wolfram": []
     }
 }
