@@ -1,0 +1,28 @@
+[bot]
+token = ""
+prefixes = ["vg!"]
+guild_prefixes = false
+application_emoji = false
+ocr = true
+
+[qwen]
+base_url = ""
+model = ""
+api_key = ""
+allowed_users = []
+
+[gemini]
+models = []
+api_key = ""
+allowed_users = []
+
+[wolfram]
+app_id = ""
+allowed_users = []
+
+[brave]
+api_key = ""
+
+[page_proxy]
+url = ""
+secret = ""

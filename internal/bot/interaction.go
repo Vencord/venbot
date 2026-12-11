@@ -12,7 +12,7 @@ import (
 )
 
 func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
-	if e.AppID != b.cfg.ApplicationID || !e.SenderID().IsValid() {
+	if e.AppID != b.appID || !e.SenderID().IsValid() {
 		return
 	}
 

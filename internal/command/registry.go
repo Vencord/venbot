@@ -89,7 +89,7 @@ func New(cfg config.Config) *Registry {
 		provider: provider.New(),
 		Names:    make(map[string]*Command),
 		Menus:    make(map[string]*Command),
-		prefixes: cfg.Prefixes,
+		prefixes: cfg.Bot.Prefixes,
 		started:  time.Now(),
 	}
 
@@ -100,7 +100,7 @@ func New(cfg config.Config) *Registry {
 	r.addMedia()
 	r.addAI(cfg)
 
-	if cfg.OCR {
+	if cfg.Bot.OCR {
 		r.addOCR()
 	}
 

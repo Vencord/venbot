@@ -32,8 +32,8 @@ func (r *Registry) addAI(cfg config.Config) {
 		&discord.BooleanOption{OptionName: "ephemeral", Description: "Only show the response to you"},
 	}
 
-	if cfg.QwenURL != "" && cfg.QwenModel != "" {
-		r.restricted(cfg, Command{
+	if cfg.Qwen.BaseURL != "" && cfg.Qwen.Model != "" {
+		r.restricted(cfg.Qwen.AllowedUsers, Command{
 			Name:        "qwen",
 			Description: "Fry my GPU",
 			Category:    "AI",
@@ -45,8 +45,8 @@ func (r *Registry) addAI(cfg config.Config) {
 		})
 	}
 
-	if cfg.GeminiKey != "" && len(cfg.GeminiModels) > 0 {
-		r.restricted(cfg, Command{
+	if cfg.Gemini.APIKey != "" && len(cfg.Gemini.Models) > 0 {
+		r.restricted(cfg.Gemini.AllowedUsers, Command{
 			Name:        "gemini",
 			Aliases:     []string{"gem", "ai", "gen", "genai", "gemma"},
 			Description: "Chat with Gemini AI",
@@ -67,21 +67,21 @@ func (r *Registry) addAI(cfg config.Config) {
 
 func (r *Registry) ask(cfg config.Config, name string) Handler {
 	return func(ctx context.Context, in Input) api.SendMessageData {
-		messages, err := r.prepare(ctx, in, name, cfg.GeminiKey)
+		messages, err := r.prepare(ctx, in, name, cfg.Gemini.APIKey)
 		if err != nil {
 			return text(err.Error())
 		}
 
 		var answer, model string
 		if name == "qwen" {
-			model = cfg.QwenModel
+			model = cfg.Qwen.Model
 
 			progress := newProgress(in.Progress)
 			defer progress.stop()
 
 			answer, err = r.provider.Qwen(ctx, cfg, messages, progress.update)
 		} else {
-			models := cfg.GeminiModels
+			models := cfg.Gemini.Models
 			if in.Alias == "gemma" || in.Values["gemma"] == "true" {
 				models = []string{"gemma-4-31b-it"}
 			}

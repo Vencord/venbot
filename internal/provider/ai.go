@@ -68,10 +68,10 @@ func qwenInput(p Prompt) qwenMessage {
 var toolMarkup = regexp.MustCompile(`(?i)</?(tool_calls?|function(_call)?|parameter)\b`)
 
 func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, progress func(string)) (string, error) {
-	endpoint := strings.TrimRight(cfg.QwenURL, "/") + "/chat/completions"
+	endpoint := strings.TrimRight(cfg.Qwen.BaseURL, "/") + "/chat/completions"
 	headers := make(http.Header)
-	if cfg.QwenKey != "" {
-		headers.Set("Authorization", "Bearer "+cfg.QwenKey)
+	if cfg.Qwen.APIKey != "" {
+		headers.Set("Authorization", "Bearer "+cfg.Qwen.APIKey)
 	}
 
 	messages := []qwenMessage{{Role: "system", Content: instruction}}
@@ -84,7 +84,7 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 
 	for turn := range 5 {
 		request := map[string]any{
-			"model":                cfg.QwenModel,
+			"model":                cfg.Qwen.Model,
 			"messages":             messages,
 			"cache_prompt":         true,
 			"max_tokens":           4000,
@@ -215,7 +215,7 @@ func (c *Client) Gemini(ctx context.Context, cfg config.Config, models []string,
 func (c *Client) generate(ctx context.Context, cfg config.Config, model string, turns []geminiTurn) (string, error) {
 	endpoint := "https://generativelanguage.googleapis.com/v1beta/models/" + url.PathEscape(model) + ":generateContent"
 	headers := make(http.Header)
-	headers.Set("x-goog-api-key", cfg.GeminiKey)
+	headers.Set("x-goog-api-key", cfg.Gemini.APIKey)
 
 	generation := map[string]any{"maxOutputTokens": 4000}
 	request := map[string]any{
@@ -234,7 +234,7 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 			generation["thinkingConfig"] = map[string]int{"thinkingBudget": -1}
 		} else {
 			generation["thinkingConfig"] = map[string]string{"thinkingLevel": "LOW"}
-			if cfg.BraveKey != "" {
+			if cfg.Brave.APIKey != "" {
 				useSearch = true
 				request["tools"] = []any{map[string]any{"functionDeclarations": []any{searchDeclaration()}}}
 			}
@@ -277,7 +277,7 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 			if len(results.Parts) == 0 {
 				args, _ := call["args"].(map[string]any)
 				query, _ := args["query"].(string)
-				result = c.search(ctx, cfg.BraveKey, query)
+				result = c.search(ctx, cfg.Brave.APIKey, query)
 			}
 
 			function := map[string]any{"name": "search_web", "response": result}

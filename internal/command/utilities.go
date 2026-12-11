@@ -66,8 +66,8 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Run: r.translate,
 	})
 
-	if cfg.WolframID != "" {
-		r.restricted(cfg, Command{
+	if cfg.Wolfram.AppID != "" {
+		r.restricted(cfg.Wolfram.AllowedUsers, Command{
 			Name:        "wolfram",
 			Category:    "Utilities",
 			Aliases:     []string{"wa", "wolframalpha"},
@@ -82,7 +82,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 					return text("What should I calculate?")
 				}
 
-				result := r.provider.Wolfram(ctx, cfg.WolframID, query)
+				result := r.provider.Wolfram(ctx, cfg.Wolfram.AppID, query)
 
 				return api.SendMessageData{
 					Embeds: []discord.Embed{
@@ -115,8 +115,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 	})
 }
 
-func (r *Registry) restricted(cfg config.Config, c Command) {
-	users := cfg.Access[c.Name]
+func (r *Registry) restricted(users []discord.UserID, c Command) {
 	if len(users) > 0 {
 		c.Users = users
 		r.add(c)

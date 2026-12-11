@@ -21,10 +21,10 @@ type webTools struct {
 
 func newTools(cfg config.Config) webTools {
 	tools := webTools{cfg: cfg}
-	if cfg.BraveKey != "" {
+	if cfg.Brave.APIKey != "" {
 		tools.searches = 1
 	}
-	if cfg.PageProxy != "" && cfg.PageSecret != "" {
+	if cfg.PageProxy.URL != "" && cfg.PageProxy.Secret != "" {
 		tools.pages = 2
 	}
 
@@ -68,7 +68,7 @@ func (t *webTools) run(ctx context.Context, c *Client, name string, args map[str
 	switch {
 	case name == "search_web" && t.searches > 0:
 		t.searches--
-		return c.search(ctx, t.cfg.BraveKey, args["query"])
+		return c.search(ctx, t.cfg.Brave.APIKey, args["query"])
 	case name == "fetch_page" && t.pages > 0:
 		t.pages--
 		return c.page(ctx, t.cfg, args["url"])
@@ -121,7 +121,7 @@ func (c *Client) page(ctx context.Context, cfg config.Config, input string) map[
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.PageProxy, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.PageProxy.URL, nil)
 	if err != nil {
 		return map[string]any{"error": "Page proxy unavailable."}
 	}
@@ -129,7 +129,7 @@ func (c *Client) page(ctx context.Context, cfg config.Config, input string) map[
 	query := req.URL.Query()
 	query.Set("url", target.String())
 	req.URL.RawQuery = query.Encode()
-	req.Header.Set("Secret", cfg.PageSecret)
+	req.Header.Set("Secret", cfg.PageProxy.Secret)
 
 	data, err := c.request(req, 2<<20)
 	if err != nil || strings.IndexByte(string(data), 0) >= 0 {

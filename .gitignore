@@ -1,4 +1,5 @@
 /third_party/arikawa/
 /venbotgo
 /config.json
+/config.toml
 .env

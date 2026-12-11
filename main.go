@@ -15,7 +15,7 @@ import (
 )
 
 func main() {
-	path := flag.String("config", "config.json", "configuration file")
+	path := flag.String("config", "config.toml", "TOML configuration file")
 	register := flag.Bool("register", false, "replace the configured application's global commands and exit")
 	preview := flag.Bool("commands", false, "print enabled registration payloads offline and exit")
 	flag.Parse()
@@ -40,7 +40,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := bot.Run(ctx, cfg, registry, *register); err != nil {
+	if err := bot.Run(ctx, cfg.Bot, registry, *register); err != nil {
 		log.Fatal(err)
 	}
 }

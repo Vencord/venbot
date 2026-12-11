@@ -18,42 +18,53 @@ import (
 )
 
 type bot struct {
+	appID    discord.AppID
 	client   *api.Client
 	registry *command.Registry
-	cfg      config.Config
+	cfg      config.Bot
 	work     chan struct{}
 	state    recent
 	sends    [256]sync.Mutex
 }
 
-func Run(ctx context.Context, cfg config.Config, registry *command.Registry, register bool) error {
+func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, register bool) error {
 	if cfg.Token == "" {
-		return errors.New("set VENBOTGO_TOKEN for the new bot")
+		return errors.New("set bot.token in the configuration or provide VENBOTGO_TOKEN")
 	}
 
 	var intents gateway.Intents
-	if len(cfg.Prefixes) > 0 {
+	if !register && len(cfg.Prefixes) > 0 {
 		intents = gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
 		if cfg.GuildPrefixes {
 			intents |= gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentMessageContent
 		}
 	}
 
-	s := session.NewWithIntents("Bot "+cfg.Token, intents)
 	setup, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 
-	client := s.Client.WithContext(setup)
-	me, err := client.Me()
+	s := session.NewWithIntents("Bot "+cfg.Token, intents)
+	var appID discord.AppID
+	removeReady := s.AddSyncHandler(func(ready *gateway.ReadyEvent) {
+		if ready.User.Bot {
+			appID = ready.Application.ID
+		}
+	})
+
+	err := s.Open(setup)
+	removeReady()
 	if err != nil {
-		return errors.New("could not verify the bot identity, check VENBOTGO_TOKEN and connectivity")
+		return errors.New("could not open the gateway, check the bot token, connectivity and enabled intents")
 	}
-	if !me.Bot || discord.AppID(me.ID) != cfg.ApplicationID {
-		return errors.New("bot identity does not match application_id")
+	defer s.Close()
+
+	if !appID.IsValid() {
+		return errors.New("missing bot application ID in gateway ready event")
 	}
 
+	client := s.Client.WithContext(setup)
 	if register {
-		if _, err := client.BulkOverwriteCommands(cfg.ApplicationID, registry.Registration()); err != nil {
+		if _, err := client.BulkOverwriteCommands(appID, registry.Registration()); err != nil {
 			report("registration", err)
 			return errors.New("could not register global commands")
 		}
@@ -62,10 +73,12 @@ func Run(ctx context.Context, cfg config.Config, registry *command.Registry, reg
 	}
 
 	if cfg.ApplicationEmoji {
-		registry.Emoji = loadEmoji(client, cfg.ApplicationID)
+		registry.Emoji = loadEmoji(client, appID)
 	}
+	cancel()
 
 	b := &bot{
+		appID:    appID,
 		client:   s.Client,
 		cfg:      cfg,
 		registry: registry,
@@ -90,11 +103,6 @@ func Run(ctx context.Context, cfg config.Config, registry *command.Registry, reg
 			b.reaction(ctx, event)
 		})
 	}
-
-	if err := s.Open(setup); err != nil {
-		return errors.New("could not open the gateway, check connectivity and enabled intents")
-	}
-	cancel()
 
 	log.Print("VenbotGo connected")
 	if err := s.Wait(ctx); err != nil && ctx.Err() == nil {

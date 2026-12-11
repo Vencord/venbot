@@ -3,6 +3,7 @@ module venbotgo
 go 1.27
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/cespare/xxhash/v2 v2.3.0
 	github.com/clipperhouse/uax29/v2 v2.7.0
 	github.com/diamondburned/arikawa/v3 v3.6.1-0.20261031043016-e170775edee6

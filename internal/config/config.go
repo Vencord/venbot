@@ -1,75 +1,104 @@
 package config
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/diamondburned/arikawa/v3/discord"
 )
 
 type Config struct {
-	ApplicationID    discord.AppID               `json:"application_id"`
-	Prefixes         []string                    `json:"prefixes"`
-	GuildPrefixes    bool                        `json:"guild_prefixes"`
-	ApplicationEmoji bool                        `json:"application_emoji"`
-	OCR              bool                        `json:"ocr"`
-	PageProxy        string                      `json:"page_proxy"`
-	BraveKey         string                      `json:"-"`
-	PageSecret       string                      `json:"-"`
-	QwenURL          string                      `json:"qwen_url"`
-	QwenModel        string                      `json:"qwen_model"`
-	GeminiModels     []string                    `json:"gemini_models"`
-	Access           map[string][]discord.UserID `json:"access"`
-	Token            string                      `json:"-"`
-	QwenKey          string                      `json:"-"`
-	GeminiKey        string                      `json:"-"`
-	WolframID        string                      `json:"-"`
+	Bot Bot `toml:"bot"`
+
+	Qwen struct {
+		BaseURL      string           `toml:"base_url"`
+		Model        string           `toml:"model"`
+		APIKey       string           `toml:"api_key" json:"-"`
+		AllowedUsers []discord.UserID `toml:"allowed_users"`
+	} `toml:"qwen"`
+
+	Gemini struct {
+		Models       []string         `toml:"models"`
+		APIKey       string           `toml:"api_key" json:"-"`
+		AllowedUsers []discord.UserID `toml:"allowed_users"`
+	} `toml:"gemini"`
+
+	Wolfram struct {
+		AppID        string           `toml:"app_id" json:"-"`
+		AllowedUsers []discord.UserID `toml:"allowed_users"`
+	} `toml:"wolfram"`
+
+	Brave struct {
+		APIKey string `toml:"api_key" json:"-"`
+	} `toml:"brave"`
+
+	PageProxy struct {
+		URL    string `toml:"url"`
+		Secret string `toml:"secret" json:"-"`
+	} `toml:"page_proxy"`
+}
+
+type Bot struct {
+	Token            string   `toml:"token" json:"-"`
+	Prefixes         []string `toml:"prefixes"`
+	GuildPrefixes    bool     `toml:"guild_prefixes"`
+	ApplicationEmoji bool     `toml:"application_emoji"`
+	OCR              bool     `toml:"ocr"`
 }
 
 func Load(path string) (Config, error) {
 	var cfg Config
 
-	raw, err := os.ReadFile(path)
+	meta, err := toml.DecodeFile(path, &cfg)
 	if err != nil {
-		return cfg, fmt.Errorf("read configuration: %w", err)
+		if readErr, ok := errors.AsType[*os.PathError](err); ok {
+			return Config{}, fmt.Errorf("read configuration: %w", readErr)
+		}
+
+		if parseErr, ok := errors.AsType[toml.ParseError](err); ok {
+			return Config{}, fmt.Errorf("invalid TOML configuration on line %d", parseErr.Position.Line)
+		}
+
+		return Config{}, errors.New("invalid TOML configuration, check field types")
 	}
 
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if !json.Valid(raw) || decoder.Decode(&cfg) != nil {
-		return cfg, errors.New("invalid configuration, check field names and use quoted Discord IDs")
+	if len(meta.Undecoded()) > 0 {
+		return Config{}, errors.New("unknown configuration field, check config.example.toml")
 	}
 
-	cfg.Token = os.Getenv("VENBOTGO_TOKEN")
-	cfg.BraveKey = os.Getenv("VENBOTGO_BRAVE_KEY")
-	cfg.PageSecret = os.Getenv("VENBOTGO_PAGE_SECRET")
-	cfg.QwenKey = os.Getenv("VENBOTGO_QWEN_KEY")
-	cfg.GeminiKey = os.Getenv("VENBOTGO_GEMINI_KEY")
-	cfg.WolframID = os.Getenv("VENBOTGO_WOLFRAM_ID")
+	cfg.Bot.Token = envOrDefault("VENBOTGO_TOKEN", cfg.Bot.Token)
+	cfg.Brave.APIKey = envOrDefault("VENBOTGO_BRAVE_KEY", cfg.Brave.APIKey)
+	cfg.PageProxy.Secret = envOrDefault("VENBOTGO_PAGE_SECRET", cfg.PageProxy.Secret)
+	cfg.Qwen.APIKey = envOrDefault("VENBOTGO_QWEN_KEY", cfg.Qwen.APIKey)
+	cfg.Gemini.APIKey = envOrDefault("VENBOTGO_GEMINI_KEY", cfg.Gemini.APIKey)
+	cfg.Wolfram.AppID = envOrDefault("VENBOTGO_WOLFRAM_ID", cfg.Wolfram.AppID)
 
-	if !cfg.ApplicationID.IsValid() {
-		return cfg, errors.New("set application_id to the new Discord application's ID")
-	}
-
-	for _, prefix := range cfg.Prefixes {
+	for _, prefix := range cfg.Bot.Prefixes {
 		if strings.TrimSpace(prefix) == "" {
-			return cfg, errors.New("prefixes cannot be empty")
+			return Config{}, errors.New("bot.prefixes cannot be empty")
 		}
 	}
 
-	if cfg.PageProxy != "" && !validURL(cfg.PageProxy, false) {
-		return cfg, errors.New("page_proxy must be an HTTPS URL")
+	if cfg.PageProxy.URL != "" && !validURL(cfg.PageProxy.URL, false) {
+		return Config{}, errors.New("page_proxy.url must be an HTTPS URL")
 	}
-	if cfg.QwenURL != "" && !validURL(cfg.QwenURL, true) {
-		return cfg, errors.New("qwen_url must be an HTTP or HTTPS endpoint")
+	if cfg.Qwen.BaseURL != "" && !validURL(cfg.Qwen.BaseURL, true) {
+		return Config{}, errors.New("qwen.base_url must be an HTTP or HTTPS endpoint")
 	}
 
 	return cfg, nil
+}
+
+func envOrDefault(name, fallback string) string {
+	if value, ok := os.LookupEnv(name); ok {
+		return value
+	}
+
+	return fallback
 }
 
 func validURL(raw string, allowHTTP bool) bool {

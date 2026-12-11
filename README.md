@@ -19,11 +19,11 @@ The patch adds installation and context fields, permissions, authorizing owners 
 
 ## Discord setup
 
-1. Create a **new** application and bot in the [Developer Portal](https://discord.com/developers/applications). Keep the original Venbot's credentials, application and prefixes separate. Leave Interactions Endpoint URL blank for Gateway delivery.
+1. Select or create a bot in the [Developer Portal](https://discord.com/developers/applications). Leave Interactions Endpoint URL blank for Gateway delivery. Use a separate bot and distinct prefixes if you run both versions of Venbot at the same time.
 2. Enable User Install with `applications.commands`. Enable Guild Install with `bot` and `applications.commands`. For guild prefixes grant View Channels, Send Messages, Read Message History, Embed Links and Attach Files. Add Reactions enables cooldown feedback. Grant Send Messages in Threads if needed.
-3. Copy `config.example.json` to `config.json` and replace `"0"` with the new application ID as a string. Keep the token and keys in the environment. The bot checks its identity before registration or startup.
-4. The example prefix `vg!` works in bot DMs. To use it in guilds, enable Message Content Intent in the portal, obtain approval where required and set `guild_prefixes` to true. Use an empty `prefixes` array to disable prefix events. Application commands work independently of Message Content.
-5. Set `VENBOTGO_TOKEN` to the new bot token without the Bot prefix. Use the same config and provider environment for registration and normal operation.
+3. If you have no config yet, run `install -m 600 config.example.toml config.toml`. Under `[bot]`, set `token` to the bot token without the Bot prefix, or set `VENBOTGO_TOKEN`. VenbotGo reads the application ID from the Gateway READY event.
+4. By default, prefix commands like `vg!help` work only in bot DMs. To enable them in servers too, set `guild_prefixes = true` under `[bot]` and enable Message Content Intent in the portal. An empty `prefixes` array disables prefix commands everywhere. Slash commands and context menus work independently.
+5. Use the same config and provider environment for registration and normal operation. Check which bot token is active before registering. Registration replaces that bot's global commands, including any from the original Venbot.
 
 | Command | Effect |
 | --- | --- |
@@ -31,22 +31,26 @@ The patch adds installation and context fields, permissions, authorizing owners 
 | `./venbotgo -register` | Replace **all** global commands of the configured application and exit. Run only on initial setup or command changes. |
 | `./venbotgo` | Connect to the Gateway without registering commands. |
 
-Use `-config path/to/config.json` to select another config. Setting `application_emoji` to true enables listing and uploading missing bundled icons for this app on startup. Text and Unicode fallbacks work without uploads.
+Use `-config path/to/config.toml` to select another config.
+
+With `application_emoji = true`, the bot checks the Discord application's emoji on startup and uploads any missing bundled icons for Discord Status, Translate and the cooldown reaction. The default `false` skips those requests and uses text or Unicode emoji. This setting has no effect on Emoji Kitchen.
 
 ## Providers and privacy
 
 Translate, the Translate to English message action and Emoji Kitchen are available to everyone. They use the same built-in API keys as Venbot. Google receives the text submitted for translation and Tenor receives the emoji pair.
 
-Each row below needs its own nonempty `access` list of quoted Discord user IDs, keyed by command name. Checks use the invoking user. An absent key, model, endpoint or allowlist disables the corresponding command and menu. Never put secrets in the JSON file.
+Wolfram, Qwen and Gemini each have an `allowed_users` list. Use unquoted Discord user IDs, for example `allowed_users = [123456789012345678]`. An empty list disables that command. Role IDs from the original Venbot cannot be used as user IDs.
 
-| Command | Configuration |
-| --- | --- |
-| `wolfram` | `VENBOTGO_WOLFRAM_ID` for the Wolfram Alpha short answer API |
-| `qwen` | `qwen_url` as an OpenAI-compatible base URL ending in `/v1`, `qwen_model` and optionally `VENBOTGO_QWEN_KEY` |
-| `gemini` | `VENBOTGO_GEMINI_KEY` and an ordered `gemini_models` array of model names. The `gemma` alias selects `gemma-4-31b-it`. |
+Keep `config.toml` private. Environment variables override the corresponding TOML secrets, even when set to an empty string. For example, `VENBOTGO_GEMINI_KEY` overrides `api_key` in `[gemini]`.
 
-Qwen and Gemini receive explicitly submitted prompts, files and quotes. Qwen accepts images and up to 32 KiB of UTF-8 text files combined. Gemini accepts image, audio and video files up to 5 MiB each. Larger batches use the [Gemini Files API](https://ai.google.dev/gemini-api/docs/files). Gemini 2.5 uses Google Search. Setting `VENBOTGO_BRAVE_KEY` offers Brave search to Qwen and other Gemini models. To enable Qwen page reading, set `page_proxy` and `VENBOTGO_PAGE_SECRET` for a trusted HTTPS proxy that accepts a `url` query parameter and a `Secret` header and enforces public destinations.
+| Command | Table | Settings |
+| --- | --- | --- |
+| `wolfram` | `[wolfram]` | `app_id` for the Wolfram Alpha short answer API |
+| `qwen` | `[qwen]` | `base_url` ending in `/v1`, `model` and optionally `api_key` for an OpenAI-compatible endpoint |
+| `gemini` | `[gemini]` | `api_key` and an ordered `models` array of model names. The `gemma` alias selects `gemma-4-31b-it`. |
 
-Set `ocr` to true with Tesseract on PATH and English language data installed. OCR runs locally. OCR interactions are ephemeral. Prefix replies are visible in their channel. User installs in other DMs, group DMs and guilds without the bot only receive interaction data. Discord's [Use External Apps permission](https://docs.discord.com/developers/topics/permissions) can require ephemeral replies.
+Qwen and Gemini receive explicitly submitted prompts, files and quotes. Qwen accepts images and up to 32 KiB of UTF-8 text files combined. Gemini accepts image, audio and video files up to 5 MiB each. Larger batches use the [Gemini Files API](https://ai.google.dev/gemini-api/docs/files). Gemini 2.5 uses Google Search. Setting `api_key` in `[brave]` offers Brave search to Qwen and other Gemini models. To enable Qwen page reading, set `url` and `secret` in `[page_proxy]` for a trusted HTTPS proxy that accepts a `url` query parameter and a `Secret` header and enforces public destinations.
+
+Set `bot.ocr` to true with Tesseract on PATH and English language data installed. OCR runs locally. OCR interactions are ephemeral. Prefix replies are visible in their channel. User installs in other DMs, group DMs and guilds without the bot only receive interaction data. Discord's [Use External Apps permission](https://docs.discord.com/developers/topics/permissions) can require ephemeral replies.
 
 Use `/help` or `vg!help` to browse enabled commands, aliases and usage. Cooldowns are shared across entry points for 10 seconds, or 30 seconds for AI. Within 10 minutes, edit a prefix command after its cooldown to update its reply, or react to the reply with ❌ or 🗑️ to delete it. Discord [does not allow removing the Components V2 flag](https://docs.discord.com/developers/resources/message), so changing a V2 reply to a legacy response replaces it.
