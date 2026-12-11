@@ -69,6 +69,10 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 		}
 
 		in := interactionInput(e, data)
+		if data.Name == "OCR" && in.Quote != nil && len(in.Quote.Attachments) == 0 {
+			reject("No attachments found.")
+			return
+		}
 		if data.Name == "Translate to English" && in.Quote != nil && in.Quote.Content == "" {
 			reject("The selected message has no content to translate.")
 			return

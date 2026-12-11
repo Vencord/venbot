@@ -122,16 +122,12 @@ func (r *Registry) restricted(users []discord.UserID, c Command) {
 	}
 }
 
-func completeLanguage(field, query string) []discord.StringChoice {
+func completeLanguage(_, query string) []discord.StringChoice {
 	query = strings.ToLower(query)
 
 	var choices []discord.StringChoice
 	for _, lang := range languages {
-		if field == "to" && lang.code == "auto" {
-			continue
-		}
-
-		if strings.Contains(strings.ToLower(lang.code+" "+lang.name), query) {
+		if strings.Contains(lang.code, query) || strings.Contains(strings.ToLower(lang.name), query) {
 			choices = append(choices, discord.StringChoice{
 				Name:  lang.flag + " " + lang.name,
 				Value: lang.code,
@@ -179,7 +175,7 @@ func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData 
 	}
 
 	source, target := findLanguage(from), findLanguage(to)
-	if source.code == "" || target.code == "" || target.code == "auto" {
+	if source.code == "" || target.code == "" {
 		return text("Choose a supported language from the suggestions.")
 	}
 

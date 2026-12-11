@@ -63,9 +63,6 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 		if err != nil {
 			return text("Couldn't read that image. Try a smaller PNG or JPEG.")
 		}
-		if result == "" {
-			return text("No text found.")
-		}
 
 		return text("## Extracted text\n" + codeblock(result))
 	}

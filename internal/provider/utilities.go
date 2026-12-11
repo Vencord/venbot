@@ -29,8 +29,13 @@ func (c *Client) Translate(ctx context.Context, text, from, to string) (Translat
 		"query.text":           {text},
 	}
 
+	endpoint := "https://translate-pa.googleapis.com/v1/translate?" + params.Encode()
 	var out Translation
-	err := c.getJSON(ctx, "https://translate-pa.googleapis.com/v1/translate?"+params.Encode(), 128<<10, &out)
+	err := c.getJSON(ctx, endpoint, 128<<10, &out)
+	if err != nil && ctx.Err() == nil {
+		err = c.getJSON(ctx, endpoint, 128<<10, &out)
+	}
+
 	if err == nil && out.Text == "" {
 		err = errors.New("empty translation")
 	}
@@ -42,7 +47,7 @@ func (c *Client) Wolfram(ctx context.Context, appID, input string) string {
 	params := url.Values{"appid": {appID}, "i": {input}}
 	data, err := c.Download(ctx, "https://api.wolframalpha.com/v1/result?"+params.Encode(), 64<<10)
 
-	result := strings.Trim(string(data), "\"")
+	result := strings.TrimSuffix(strings.TrimPrefix(string(data), "\""), "\"")
 	if err != nil || result == "" || strings.Contains(result, appID) {
 		return "No result"
 	}

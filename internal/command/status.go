@@ -13,7 +13,7 @@ import (
 
 func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 	systems, incidents := r.provider.Status(ctx)
-	if len(systems) == 0 && incidents == nil {
+	if systems == nil || incidents == nil {
 		return text("Can't get discord status at the moment :c")
 	}
 
@@ -39,17 +39,12 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 	}
 
 	summary := strings.Join(problems, "\n")
-	if len(systems) == 0 {
-		summary = "System status unavailable."
-	} else if summary == "" {
+	if summary == "" {
 		summary = "### " + inlineCode("🟢") + " All Systems Operational"
 	}
 
 	header := "## " + r.Emoji["discord_logo"].String() + " [Discord Status](https://discordstatus.com)"
 	first := panel(header, truncate(summary, 1500))
-	if incidents == nil {
-		return components(first, display("Incident history unavailable."))
-	}
 
 	for _, incident := range incidents {
 		if incident.Status == "resolved" {
@@ -72,9 +67,14 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 			inlineCode(icon), incident.Name, incident.ID,
 		)
 
-		for _, update := range slices.Backward(incident.Updates) {
+		body.WriteByte('\n')
+		for i, update := range slices.Backward(incident.Updates) {
+			if i != len(incident.Updates)-1 {
+				body.WriteString("\n\n")
+			}
+
 			fmt.Fprintf(
-				&body, "\n\n<t:%d:R> **%s** - %s",
+				&body, "<t:%d:R> **%s** - %s",
 				update.Created.Unix(), title.String(update.Status), update.Body,
 			)
 		}

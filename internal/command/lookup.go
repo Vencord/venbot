@@ -6,7 +6,9 @@ import (
 	"encoding/binary"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/cespare/xxhash/v2"
@@ -16,6 +18,9 @@ import (
 )
 
 func (r *Registry) addLookups() {
+	var names map[rune]string
+	var loadNames sync.Once
+
 	r.add(Command{
 		Name:        "chars",
 		Category:    "Misc",
@@ -26,7 +31,21 @@ func (r *Registry) addLookups() {
 		Options:     discord.CommandOptions{stringOption("text", "Text to inspect", true)},
 		Menu:        "Inspect characters",
 		MenuType:    discord.MessageCommand,
-		Run:         chars,
+		Run: func(ctx context.Context, in Input) api.SendMessageData {
+			value := strings.ReplaceAll(in.Values["text"], "\n", "")
+			if value == "" && in.Quote != nil {
+				value = in.Quote.Content
+			}
+			if value == "" {
+				return text("https://www.youtube.com/watch?v=hiRacdl02w4")
+			}
+
+			loadNames.Do(func() {
+				names = r.unicodeNames(ctx)
+			})
+
+			return chars(value, names)
+		},
 	})
 
 	r.add(Command{
@@ -45,20 +64,39 @@ func (r *Registry) addLookups() {
 	})
 }
 
-func chars(_ context.Context, in Input) api.SendMessageData {
-	value := strings.ReplaceAll(in.Values["text"], "\n", "")
-	if value == "" && in.Quote != nil {
-		value = in.Quote.Content
-	}
-	if value == "" {
-		return text("https://www.youtube.com/watch?v=hiRacdl02w4")
+func (r *Registry) unicodeNames(ctx context.Context) map[rune]string {
+	const source = "https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt"
+	data, err := r.provider.Download(ctx, source, 8<<20)
+	if err != nil {
+		return nil
 	}
 
+	names := make(map[rune]string)
+	for line := range strings.SplitSeq(string(data), "\n") {
+		code, rest, _ := strings.Cut(line, ";")
+		name, _, ok := strings.Cut(rest, ";")
+		if !ok {
+			continue
+		}
+
+		point, err := strconv.ParseUint(code, 16, 32)
+		if err == nil {
+			names[rune(point)] = name
+		}
+	}
+
+	return names
+}
+
+func chars(value string, names map[rune]string) api.SendMessageData {
 	var result strings.Builder
 	result.WriteString("\u200b")
 
 	for _, char := range value {
-		name := runenames.Name(char)
+		name := names[char]
+		if len(names) == 0 {
+			name = runenames.Name(char)
+		}
 		if name == "" {
 			name = "?"
 		}
