@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -69,7 +70,9 @@ func (r *Registry) ask(cfg config.Config, name string) Handler {
 		var answer, model string
 		if name == "qwen" {
 			model = cfg.QwenModel
-			answer, err = r.provider.Qwen(ctx, cfg, messages)
+			progress := newProgress(in.Progress)
+			defer progress.stop()
+			answer, err = r.provider.Qwen(ctx, cfg, messages, progress.update)
 		} else {
 			models := cfg.GeminiModels
 			if in.Alias == "gemma" || in.Values["gemma"] == "true" {
@@ -259,4 +262,42 @@ func (r *Registry) readPrompt(ctx context.Context, name string, input promptInpu
 		prompt.Text += "\n\nAttached text files (reference material):\n" + string(data)
 	}
 	return prompt, nil
+}
+
+type progress struct {
+	mu      sync.Mutex
+	send    func(string)
+	timer   *time.Timer
+	visible bool
+	stopped bool
+	note    string
+}
+
+func newProgress(send func(string)) *progress {
+	p := &progress{send: send, note: "Working on your reply..."}
+	p.timer = time.AfterFunc(10*time.Second, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.visible = true
+		if !p.stopped && p.send != nil {
+			p.send("*" + p.note + "*")
+		}
+	})
+	return p
+}
+
+func (p *progress) update(note string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.note = note
+	if p.visible && p.send != nil {
+		p.send("*" + p.note + "*")
+	}
+}
+
+func (p *progress) stop() {
+	p.timer.Stop()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stopped = true
 }

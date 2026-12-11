@@ -106,7 +106,11 @@ func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {
 
 func (r *Registry) helpPage(owner discord.UserID, category string, expires int64) api.SendMessageData {
 	var body strings.Builder
-	fmt.Fprintf(&body, "## %s commands\n", category)
+	if category == "All" {
+		fmt.Fprintln(&body, "## All commands")
+	} else {
+		fmt.Fprintln(&body, "## "+category)
+	}
 	categories := []string{"All"}
 	for _, cmd := range r.Commands {
 		if !slices.Contains(categories, cmd.Category) {
@@ -130,7 +134,11 @@ func (r *Registry) helpPage(owner discord.UserID, category string, expires int64
 			Disabled: label == category,
 		})
 	}
-	return components(panel("## VenbotGo", body.String()), &buttons)
+	out := components(panel("## VenbotGo", body.String()))
+	for row := range slices.Chunk(buttons, 5) {
+		out.Components = append(out.Components, &row)
+	}
+	return out
 }
 
 func (r *Registry) Button(id discord.ComponentID, user discord.UserID) (api.SendMessageData, bool) {
@@ -163,7 +171,7 @@ func (r *Registry) stats(context.Context, Input) api.SendMessageData {
 	}
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
-	return components(display(fmt.Sprintf(
+	summary := fmt.Sprintf(
 		"## VenbotGo\nBuild `%s`\nGo `%s %s/%s`\nUp since <t:%d:R>\nHeap in use %.1f MiB\nCommands %d",
 		revision,
 		runtime.Version(),
@@ -172,5 +180,14 @@ func (r *Registry) stats(context.Context, Input) api.SendMessageData {
 		r.started.Unix(),
 		float64(mem.Alloc)/(1<<20),
 		len(r.Commands),
-	)))
+	)
+	if r.sourceURL == "" {
+		return components(display(summary))
+	}
+	return components(display(summary), &discord.ActionRowComponent{
+		&discord.ButtonComponent{
+			Style: discord.LinkButtonStyle(r.sourceURL),
+			Label: "Source Code",
+		},
+	})
 }

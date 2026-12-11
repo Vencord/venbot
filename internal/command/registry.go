@@ -14,6 +14,7 @@ import (
 )
 
 type Input struct {
+	Progress    func(string)
 	Alias       string
 	Prefix      string
 	Values      map[string]string
@@ -68,24 +69,26 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 }
 
 type Registry struct {
-	images   chan struct{}
-	Emoji    map[string]discord.Emoji
-	provider *provider.Client
-	Commands []*Command
-	Names    map[string]*Command
-	Menus    map[string]*Command
-	prefixes []string
-	started  time.Time
+	images    chan struct{}
+	Emoji     map[string]discord.Emoji
+	provider  *provider.Client
+	Commands  []*Command
+	Names     map[string]*Command
+	Menus     map[string]*Command
+	sourceURL string
+	prefixes  []string
+	started   time.Time
 }
 
 func New(cfg config.Config) *Registry {
 	r := &Registry{
-		images:   make(chan struct{}, 2),
-		provider: provider.New(),
-		Names:    make(map[string]*Command),
-		Menus:    make(map[string]*Command),
-		prefixes: cfg.Prefixes,
-		started:  time.Now(),
+		images:    make(chan struct{}, 2),
+		provider:  provider.New(),
+		Names:     make(map[string]*Command),
+		Menus:     make(map[string]*Command),
+		prefixes:  cfg.Prefixes,
+		sourceURL: cfg.SourceURL,
+		started:   time.Now(),
 	}
 	r.addInfo(cfg)
 	r.addGames()
@@ -100,9 +103,6 @@ func New(cfg config.Config) *Registry {
 }
 
 func (r *Registry) add(c Command) {
-	if c.Users != nil && len(c.Users) == 0 {
-		return
-	}
 	if c.Cooldown == 0 {
 		c.Cooldown = 10 * time.Second
 	}
@@ -127,7 +127,11 @@ func (r *Registry) Registration() []api.CreateCommandData {
 			Type:             discord.ChatInputCommand,
 			Options:          c.Options,
 			IntegrationTypes: []discord.IntegrationType{discord.GuildInstall, discord.UserInstall},
-			Contexts:         []discord.InteractionContext{discord.GuildContext, discord.BotDMContext, discord.PrivateChannelContext},
+			Contexts: []discord.InteractionContext{
+				discord.GuildContext,
+				discord.BotDMContext,
+				discord.PrivateChannelContext,
+			},
 		}
 		commands = append(commands, data)
 		if c.Menu != "" {

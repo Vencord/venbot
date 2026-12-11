@@ -119,18 +119,35 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 	if user := in.Values["user"]; user != "" {
 		in.Target = b.resolve(ctx, msg, in.Sender, user)
 	}
+	if c.Name == "qwen" || c.Name == "gemini" {
+		typing, cancel := context.WithTimeout(ctx, 2*time.Second)
+		b.client.WithContext(typing).Typing(msg.ChannelID)
+		cancel()
+	}
+	in.Progress = func(note string) {
+		b.writeReply(ctx, msg, hash, updated, api.SendMessageData{Content: note})
+	}
 	out := b.run(ctx, c, in)
+	b.writeReply(ctx, msg, hash, updated, out)
+}
+
+func (b *bot) writeReply(ctx context.Context, msg *discord.Message, hash [32]byte, updated time.Time, out api.SendMessageData) {
 	// Serialize writes for edits of the same source, without holding a lock during provider calls.
 	lock := &b.sends[uint64(msg.ID>>22)%uint64(len(b.sends))]
 	lock.Lock()
 	defer lock.Unlock()
-	previous = b.state.previous(msg.ID)
+	previous := b.state.previous(msg.ID)
 	if updated.Before(previous.updated) {
 		return
 	}
 	send, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	sent, err := sendReply(b.client.WithContext(send), msg, previous, out)
+	if err != nil && (len(out.Files) > 0 || len(out.Embeds) > 0) {
+		report("prefix upload", err)
+		out = api.SendMessageData{Content: "I couldn't send the result. Check file and embed permissions."}
+		sent, err = sendReply(b.client.WithContext(send), msg, previous, out)
+	}
 	if err != nil {
 		report("prefix reply", err)
 		return

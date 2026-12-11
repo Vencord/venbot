@@ -93,27 +93,38 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 		deadline := e.ID.Time().Add(14 * time.Minute)
 		ctx, stop := context.WithDeadline(ctx, deadline)
 		defer stop()
+		in.Progress = func(note string) {
+			b.editInteraction(ctx, e, api.SendMessageData{Content: note})
+		}
 		out := b.run(ctx, c, in)
-		edit := api.EditInteractionResponseData{
-			Flags:           out.Flags,
-			AllowedMentions: noMentions(),
-			Files:           out.Files,
-		}
-		if out.Content != "" {
-			edit.Content = option.NewNullableString(out.Content)
-		}
-		if len(out.Components) > 0 {
-			edit.Components = &out.Components
-		}
-		if len(out.Embeds) > 0 {
-			edit.Embeds = &out.Embeds
-		}
-		send, done := context.WithTimeout(ctx, 20*time.Second)
-		defer done()
-		if _, err := b.client.WithContext(send).EditInteractionResponse(e.AppID, e.Token, edit); err != nil {
+		if err := b.editInteraction(ctx, e, out); err != nil {
 			report("interaction edit", err)
+			b.editInteraction(ctx, e, api.SendMessageData{
+				Content: "I couldn't send the result. Check file permissions or try a smaller input.",
+			})
 		}
 	}
+}
+
+func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, out api.SendMessageData) error {
+	edit := api.EditInteractionResponseData{
+		Flags:           out.Flags,
+		AllowedMentions: noMentions(),
+		Files:           out.Files,
+	}
+	if out.Content != "" {
+		edit.Content = option.NewNullableString(out.Content)
+	}
+	if len(out.Components) > 0 {
+		edit.Components = &out.Components
+	}
+	if len(out.Embeds) > 0 {
+		edit.Embeds = &out.Embeds
+	}
+	send, done := context.WithTimeout(ctx, 20*time.Second)
+	defer done()
+	_, err := b.client.WithContext(send).EditInteractionResponse(e.AppID, e.Token, edit)
+	return err
 }
 
 func forcedPrivate(e *discord.InteractionEvent) bool {

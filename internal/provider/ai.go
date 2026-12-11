@@ -63,7 +63,7 @@ func qwenInput(p Prompt) qwenMessage {
 
 var toolMarkup = regexp.MustCompile(`(?i)</?(tool_calls?|function(_call)?|parameter)\b`)
 
-func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt) (string, error) {
+func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, progress func(string)) (string, error) {
 	endpoint := strings.TrimRight(cfg.QwenURL, "/") + "/chat/completions"
 	headers := make(http.Header)
 	if cfg.QwenKey != "" {
@@ -106,6 +106,12 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt) (s
 				if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 					args = nil
 				}
+				switch call.Function.Name {
+				case "search_web":
+					progress("Searching the web...")
+				case "fetch_page":
+					progress("Reading a web page...")
+				}
 				result := tools.run(ctx, c, call.Function.Name, args)
 				data, _ := json.Marshal(result)
 				messages = append(messages, qwenMessage{
@@ -114,6 +120,7 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt) (s
 					Content: string(data),
 				})
 			}
+			progress("Reviewing the tool results...")
 			continue
 		}
 		answer, _ := msg.Content.(string)

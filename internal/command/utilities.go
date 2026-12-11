@@ -3,8 +3,11 @@ package command
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
+	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/clipperhouse/uax29/v2/graphemes"
 	"github.com/diamondburned/arikawa/v3/api"
@@ -192,7 +195,15 @@ func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessa
 	first, second := in.Values["first"], in.Values["second"]
 	if second == "" {
 		if match := mention.FindStringSubmatch(first); match != nil {
-			return text(fmt.Sprintf("🧑‍🍳 Cooking <@%s>... 🍳\n🧑‍🍳 Finished cooking <@%s>! 🍽️", match[1], match[1]))
+			if in.Progress != nil {
+				in.Progress(fmt.Sprintf("🧑‍🍳 Cooking <@%s>... 🍳", match[1]))
+				select {
+				case <-ctx.Done():
+					return text("Cooking cancelled.")
+				case <-time.After(time.Duration(1000+rand.IntN(4001)) * time.Millisecond):
+				}
+			}
+			return text(fmt.Sprintf("🧑‍🍳 Finished cooking <@%s>! 🍽️", match[1]))
 		}
 		parts := graphemes.FromString(first)
 		if parts.Next() {
@@ -222,7 +233,7 @@ func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessa
 
 func (r *Registry) mink(ctx context.Context, _ Input) api.SendMessageData {
 	data, err := r.provider.Download(ctx, "https://minky.materii.dev", 8<<20)
-	if err != nil || len(data) == 0 {
+	if err != nil || !strings.HasPrefix(http.DetectContentType(data), "image/") {
 		return text("no mink :(")
 	}
 	return file("mink.jpeg", data)
