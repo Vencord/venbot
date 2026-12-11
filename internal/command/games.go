@@ -20,7 +20,7 @@ func (r *Registry) addGames() {
 		Category:    "Gambling",
 		Aliases:     []string{"cf", "coin", "flip"},
 		Description: "Heads or tails?",
-		Usage:       "[bet]",
+		Usage:       "[bet]>",
 
 		Options: discord.CommandOptions{
 			&discord.StringOption{
@@ -95,12 +95,13 @@ func roll(_ context.Context, in Input) api.SendMessageData {
 		sides = "6"
 	}
 
-	limit, err := strconv.ParseInt(sides, 10, 64)
-	if err != nil || limit < 1 {
+	limit := number(sides)
+	if math.IsNaN(limit) || limit < 1 {
 		return text("That's no valid die!")
 	}
 
-	return text(fmt.Sprintf("🎲 %d", 1+rand.Int64N(limit)))
+	choice := math.Floor(1 + rand.Float64()*limit)
+	return text("🎲 " + strconv.FormatFloat(choice, 'f', -1, 64))
 }
 
 func howgay(_ context.Context, in Input) api.SendMessageData {

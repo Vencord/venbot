@@ -192,7 +192,7 @@ func GIF(ctx context.Context, data []byte, name, user string, reverse bool) (str
 		draw.ApproxBiLinear.Scale(out.canvas, target, src, src.Bounds(), draw.Over, nil)
 
 		out.add(out.canvas.Bounds(), t.Delay/10)
-		avatar.advance(t.Delay / 10)
+		avatar.advance()
 	}
 
 	result, err := out.encode()
@@ -220,7 +220,7 @@ func jumpscare(ctx context.Context, avatar *avatar, reverse bool) ([]byte, error
 		draw.ApproxBiLinear.Scale(out.canvas, target, src, src.Bounds(), draw.Src, nil)
 
 		out.add(target, 3)
-		avatar.advance(3)
+		avatar.advance()
 	}
 
 	return out.encode()
@@ -267,7 +267,7 @@ func Anti(ctx context.Context, data []byte, width float64) ([]byte, error) {
 		}
 
 		out.add(out.canvas.Bounds(), delay)
-		avatar.advance(max(1, delay))
+		avatar.advance()
 	}
 
 	return out.encode()

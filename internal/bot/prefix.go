@@ -134,6 +134,18 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		in.Target = b.resolve(ctx, msg, in.Sender, user)
 	}
 
+	if c.Name == "gif" && msg.GuildID.IsValid() {
+		if in.Values["user"] == "" && in.Quote != nil {
+			in.Target = &discord.GuildUser{User: in.Quote.Author}
+		}
+
+		if in.Target != nil && in.Target.Member == nil {
+			lookup, cancel := context.WithTimeout(ctx, 5*time.Second)
+			in.Target.Member, _ = b.client.WithContext(lookup).Member(msg.GuildID, in.Target.ID)
+			cancel()
+		}
+	}
+
 	in.React = func(emoji discord.APIEmoji) {
 		react, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()

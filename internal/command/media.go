@@ -2,8 +2,8 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/diamondburned/arikawa/v3/api"
@@ -87,7 +87,17 @@ func (r *Registry) addMedia() {
 }
 
 func cozy(_ context.Context, in Input) api.SendMessageData {
-	data, err := media.Cozy(in.Values["color"])
+	color := in.Values["color"]
+	numeric := color
+	if hex, ok := strings.CutPrefix(color, "#"); ok {
+		numeric = "0x" + hex
+	}
+
+	if n := number(numeric); n >= 0 && n <= 0xffffff && math.Trunc(n) == n {
+		color = fmt.Sprintf("#%06x", int(n))
+	}
+
+	data, err := media.Cozy(color)
 	if err != nil {
 		return text("Invalid color. Try #ff8800 or orange.")
 	}
@@ -98,6 +108,10 @@ func cozy(_ context.Context, in Input) api.SendMessageData {
 func gifArgs(raw string) map[string]string {
 	values := make(map[string]string)
 	for i, arg := range strings.Fields(raw) {
+		if i > 2 {
+			break
+		}
+
 		if i == 0 {
 			values["template"] = arg
 			continue
@@ -107,7 +121,9 @@ func gifArgs(raw string) map[string]string {
 		case "-reverse", "--reverse", "-r":
 			values["reverse"] = "true"
 		default:
-			values["user"] = arg
+			if values["user"] == "" {
+				values["user"] = arg
+			}
 		}
 	}
 
@@ -132,20 +148,21 @@ func (r *Registry) avatar(ctx context.Context, in Input) api.SendMessageData {
 				target = &discord.GuildUser{User: in.Quote.Author}
 			}
 		}
-	} else if raw := in.Values["width"]; raw != "" {
-		parsed, err := strconv.ParseFloat(raw, 64)
-		if err != nil || math.IsNaN(parsed) || parsed < 0 || parsed > 100 {
-			return text("Invalid stroke width (must be a number between 0 and 100)")
-		}
-		width = parsed
 	}
 
 	if target == nil {
 		return text("Unknown user")
 	}
 
+	if raw := in.Values["width"]; raw != "" {
+		width = number(raw)
+		if math.IsNaN(width) || width < 0 || width > 100 {
+			return text("Invalid stroke width (must be a number between 0 and 100)")
+		}
+	}
+
 	url := target.AvatarURL()
-	if target.Member != nil && target.Member.Avatar != "" && in.GuildID.IsValid() {
+	if (in.Alias == "gif" || in.Prefix == "") && target.Member != nil && target.Member.Avatar != "" && in.GuildID.IsValid() {
 		member := *target.Member
 		member.User = target.User
 		url = member.AvatarURL(in.GuildID)

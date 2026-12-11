@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"math/rand/v2"
-	"strconv"
 	"strings"
 
 	"github.com/srwiley/oksvg"
@@ -20,11 +19,6 @@ func Cozy(value string) ([]byte, error) {
 	value = strings.ToLower(value)
 	if value == "" {
 		value = fmt.Sprintf("#%06x", rand.IntN(1<<24))
-	} else {
-		numeric := strings.Replace(value, "#", "0x", 1)
-		if n, err := strconv.ParseUint(numeric, 0, 24); err == nil {
-			value = fmt.Sprintf("#%06x", n)
-		}
 	}
 
 	tint, err := oksvg.ParseSVGColor(value)

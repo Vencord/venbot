@@ -14,7 +14,6 @@ type avatar struct {
 	canvas    *image.RGBA
 	snapshot  *image.RGBA
 	index     int
-	remaining int
 }
 
 func readAvatar(data []byte) (*avatar, error) {
@@ -100,7 +99,6 @@ func (a *avatar) paint() {
 	}
 
 	draw.Draw(a.canvas, frame.Bounds(), frame, frame.Rect.Min, draw.Over)
-	a.remaining = max(1, a.animation.Delay[a.index])
 }
 
 func (a *avatar) current() image.Image {
@@ -111,25 +109,19 @@ func (a *avatar) current() image.Image {
 	return a.canvas
 }
 
-func (a *avatar) advance(delay int) {
+func (a *avatar) advance() {
 	if a.animation == nil {
 		return
 	}
 
-	for delay >= a.remaining {
-		delay -= a.remaining
-
-		switch a.animation.Disposal[a.index] {
-		case gif.DisposalBackground:
-			bounds := a.animation.Image[a.index].Bounds()
-			draw.Draw(a.canvas, bounds, image.Transparent, image.Point{}, draw.Src)
-		case gif.DisposalPrevious:
-			copy(a.canvas.Pix, a.snapshot.Pix)
-		}
-
-		a.index = (a.index + 1) % len(a.animation.Image)
-		a.paint()
+	switch a.animation.Disposal[a.index] {
+	case gif.DisposalBackground:
+		bounds := a.animation.Image[a.index].Bounds()
+		draw.Draw(a.canvas, bounds, image.Transparent, image.Point{}, draw.Src)
+	case gif.DisposalPrevious:
+		copy(a.canvas.Pix, a.snapshot.Pix)
 	}
 
-	a.remaining -= delay
+	a.index = (a.index + 1) % len(a.animation.Image)
+	a.paint()
 }
