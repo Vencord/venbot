@@ -172,6 +172,19 @@ index b6d7d60..69ac0b8 100644
  	// Size of separator padding—`1` for small padding, `2` for large padding. Defaults to `
  	Spacing SeparatorComponentSpacing `json:"spacing,omitempty"`
  }
+diff --git a/discord/guild.go b/discord/guild.go
+index afd9d4a..6aa7a9c 100644
+--- a/discord/guild.go
++++ b/discord/guild.go
+@@ -380,6 +380,8 @@ func SortRolesByPosition(roles []Role) {
+ // The field user won't be included in the member object attached to
+ // MESSAGE_CREATE and MESSAGE_UPDATE gateway events.
+ type Member struct {
++	// Permissions are the resolved channel permissions of the invoking member in an interaction.
++	Permissions *Permissions `json:"permissions,string,omitempty"`
+ 	// User is the user this guild member represents.
+ 	User User `json:"user"`
+ 	// Nick is this users guild nickname.
 diff --git a/discord/interaction.go b/discord/interaction.go
 index ea60850..8584b13 100644
 --- a/discord/interaction.go
@@ -207,3 +220,29 @@ index ea60850..8584b13 100644
  	ID        InteractionID   `json:"id"`
  	Data      InteractionData `json:"data"`
  	AppID     AppID           `json:"application_id"`
+diff --git a/discord/permission.go b/discord/permission.go
+index cba27d6..40eb7d1 100644
+--- a/discord/permission.go
++++ b/discord/permission.go
+@@ -104,6 +104,8 @@ const (
+ 	// Allows sending voice messages
+ 	PermissionSendVoiceMessages
+ 
++	PermissionUseExternalApps Permissions = 1 << 50
++
+ 	PermissionAllText = 0 |
+ 		PermissionViewChannel |
+ 		PermissionSendMessages |
+diff --git a/utils/sendpart/sendpart.go b/utils/sendpart/sendpart.go
+index 0f5a6af..e7df86a 100644
+--- a/utils/sendpart/sendpart.go
++++ b/utils/sendpart/sendpart.go
+@@ -116,7 +116,7 @@ func Write(body *multipart.Writer, item any, files []File) error {
+ 	for i, file := range files {
+ 		num := strconv.Itoa(i)
+ 
+-		w, err := body.CreateFormFile("file"+num, file.Name)
++		w, err := body.CreateFormFile("files["+num+"]", file.Name)
+ 		if err != nil {
+ 			return fmt.Errorf("failed to create bodypart for %q: %w", num, err)
+ 		}

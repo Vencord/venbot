@@ -24,7 +24,18 @@ type reply struct {
 	user    discord.UserID
 	hash    [32]byte
 	v2      bool
+	updated time.Time
 	expires time.Time
+}
+
+func (state *recent) previous(id discord.MessageID) reply {
+	state.Lock()
+	defer state.Unlock()
+	entry := state.replies[id]
+	if time.Now().After(entry.expires) {
+		return reply{}
+	}
+	return entry
 }
 
 func (b *bot) prefix(content string) (prefix, alias, raw string) {
@@ -49,23 +60,30 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 	if edited && (!msg.EditedTimestamp.IsValid() || time.Since(msg.EditedTimestamp.Time()) > 5*time.Minute) {
 		return
 	}
+	b.state.Lock()
+	if len(b.state.users) < 2000 {
+		b.state.users[msg.Author.Username] = seenUser{
+			id:      msg.Author.ID,
+			expires: time.Now().Add(10 * time.Minute),
+		}
+	}
+	b.state.Unlock()
 	prefix, alias, raw := b.prefix(msg.Content)
 	c := b.registry.Names[alias]
 	if c == nil {
 		return
 	}
-	hash := sha256.Sum256([]byte(msg.Content))
-	b.state.Lock()
-	previous := b.state.replies[msg.ID]
-	b.state.Unlock()
-	if time.Now().After(previous.expires) {
-		previous = reply{}
+	updated := msg.Timestamp.Time()
+	if edited {
+		updated = msg.EditedTimestamp.Time()
 	}
-	if previous.hash == hash {
+	hash := sha256.Sum256([]byte(msg.Content))
+	previous := b.state.previous(msg.ID)
+	if previous.hash == hash || updated.Before(previous.updated) {
 		return
 	}
 	if reason := b.admit(c, msg.Author.ID); reason != "" {
-		if reason == "Slow down! 🐌" && !edited {
+		if reason == slowDown {
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
 			client := b.client.WithContext(ctx)
@@ -90,10 +108,26 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		Quote:       msg.ReferencedMessage,
 		Attachments: msg.Attachments,
 	}
+	if in.Quote == nil && msg.Reference != nil && msg.Reference.Type == discord.MessageReferenceTypeDefault {
+		switch c.Name {
+		case "ocr", "gif", "translate", "chars", "gemini", "qwen":
+			lookup, cancel := context.WithTimeout(ctx, 5*time.Second)
+			in.Quote, _ = b.client.WithContext(lookup).Message(msg.ChannelID, msg.Reference.MessageID)
+			cancel()
+		}
+	}
 	if user := in.Values["user"]; user != "" {
 		in.Target = b.resolve(ctx, msg, in.Sender, user)
 	}
 	out := b.run(ctx, c, in)
+	// Serialize writes for edits of the same source, without holding a lock during provider calls.
+	lock := &b.sends[uint64(msg.ID>>22)%uint64(len(b.sends))]
+	lock.Lock()
+	defer lock.Unlock()
+	previous = b.state.previous(msg.ID)
+	if updated.Before(previous.updated) {
+		return
+	}
 	send, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	sent, err := sendReply(b.client.WithContext(send), msg, previous, out)
@@ -108,6 +142,7 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 			id:      sent.ID,
 			user:    msg.Author.ID,
 			hash:    hash,
+			updated: updated,
 			v2:      out.Flags&discord.IsComponentsV2 != 0,
 			expires: time.Now().Add(10 * time.Minute),
 		}
@@ -133,7 +168,13 @@ func (b *bot) resolve(ctx context.Context, msg *discord.Message, sender discord.
 		return &discord.GuildUser{User: quoted.Author}
 	}
 	if !id.IsValid() {
-		return nil
+		b.state.Lock()
+		user := b.state.users[value]
+		b.state.Unlock()
+		if time.Now().After(user.expires) {
+			return nil
+		}
+		id = discord.Snowflake(user.id)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
@@ -165,8 +206,8 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 		}
 	}
 	if previous.id.IsValid() {
-		// V2 cannot be removed, and switching to V2 requires clearing legacy fields.
-		if previous.v2 != (out.Flags&discord.IsComponentsV2 != 0) {
+		// Discord cannot remove the V2 flag once set.
+		if previous.v2 && out.Flags&discord.IsComponentsV2 == 0 {
 			err := client.DeleteMessage(msg.ChannelID, previous.id, "")
 			if err != nil && !missing(err) {
 				return nil, err
@@ -183,7 +224,6 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 			}
 			if out.Flags&discord.IsComponentsV2 != 0 {
 				edit.Content = option.NullString
-				edit.Embeds = &[]discord.Embed{}
 			}
 			sent, err := client.EditMessageComplex(msg.ChannelID, previous.id, edit)
 			if !missing(err) {

@@ -23,6 +23,7 @@ type bot struct {
 	cfg      config.Config
 	work     chan struct{}
 	state    recent
+	sends    [256]sync.Mutex
 }
 
 func Run(ctx context.Context, cfg config.Config, registry *command.Registry, register bool) error {
@@ -122,19 +123,28 @@ type limitKey struct {
 	command string
 }
 
+type seenUser struct {
+	id      discord.UserID
+	expires time.Time
+}
+
 type recent struct {
 	sync.Mutex
 	cooldowns map[limitKey]time.Time
 	replies   map[discord.MessageID]reply
+	users     map[string]seenUser
 	nextSweep time.Time
 }
 
 func newRecent() recent {
 	return recent{
 		cooldowns: make(map[limitKey]time.Time),
+		users:     make(map[string]seenUser),
 		replies:   make(map[discord.MessageID]reply),
 	}
 }
+
+const slowDown = "Slow down! 🐌"
 
 func (b *bot) admit(c *command.Command, user discord.UserID) string {
 	if !c.Allows(user) {
@@ -155,11 +165,16 @@ func (b *bot) admit(c *command.Command, user discord.UserID) string {
 				delete(state.replies, id)
 			}
 		}
+		for name, user := range state.users {
+			if now.After(user.expires) {
+				delete(state.users, name)
+			}
+		}
 		state.nextSweep = now.Add(30 * time.Second)
 	}
 	key := limitKey{user, c.Name}
 	if now.Before(state.cooldowns[key]) {
-		return "Slow down! 🐌"
+		return slowDown
 	}
 	if len(state.cooldowns) >= 10000 {
 		return "I'm busy. Try again shortly."

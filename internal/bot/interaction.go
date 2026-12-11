@@ -12,7 +12,7 @@ import (
 )
 
 func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
-	if e.AppID != b.cfg.ApplicationID || e.Sender() == nil {
+	if e.AppID != b.cfg.ApplicationID || !e.SenderID().IsValid() {
 		return
 	}
 	ack, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
@@ -122,7 +122,13 @@ func forcedPrivate(e *discord.InteractionEvent) bool {
 	}
 	_, guildInstall := e.AuthorizingIntegrationOwners[discord.GuildInstall]
 	_, userInstall := e.AuthorizingIntegrationOwners[discord.UserInstall]
-	return userInstall && !guildInstall && !e.AppPermissions.Has(discord.PermissionSendMessages)
+	if !userInstall || guildInstall {
+		return false
+	}
+	if e.Member != nil && e.Member.Permissions != nil && !e.Member.Permissions.Has(discord.PermissionUseExternalApps) {
+		return true
+	}
+	return !e.AppPermissions.Has(discord.PermissionSendMessages)
 }
 
 func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteraction) command.Input {
