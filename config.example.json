@@ -5,6 +5,7 @@
     "source_url": "",
     "application_emoji": false,
     "ocr": true,
+    "page_proxy": "",
     "qwen_url": "",
     "qwen_model": "",
     "gemini_models": [],

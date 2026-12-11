@@ -145,7 +145,11 @@ func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteract
 		case discord.AttachmentOptionType:
 			id, _ := opt.SnowflakeValue()
 			if file, ok := data.Resolved.Attachments[discord.AttachmentID(id)]; ok {
-				in.Attachments = append(in.Attachments, file)
+				if opt.Name == "quoted-file" {
+					in.QuotedFiles = append(in.QuotedFiles, file)
+				} else {
+					in.Attachments = append(in.Attachments, file)
+				}
 			}
 		default:
 			in.Values[opt.Name] = opt.String()

@@ -19,6 +19,9 @@ type Config struct {
 	SourceURL        string                      `json:"source_url"`
 	ApplicationEmoji bool                        `json:"application_emoji"`
 	OCR              bool                        `json:"ocr"`
+	PageProxy        string                      `json:"page_proxy"`
+	BraveKey         string                      `json:"-"`
+	PageSecret       string                      `json:"-"`
 	QwenURL          string                      `json:"qwen_url"`
 	QwenModel        string                      `json:"qwen_model"`
 	GeminiModels     []string                    `json:"gemini_models"`
@@ -43,6 +46,8 @@ func Load(path string) (Config, error) {
 		return cfg, errors.New("invalid configuration, check field names and use quoted Discord IDs")
 	}
 	cfg.Token = os.Getenv("VENBOTGO_TOKEN")
+	cfg.BraveKey = os.Getenv("VENBOTGO_BRAVE_KEY")
+	cfg.PageSecret = os.Getenv("VENBOTGO_PAGE_SECRET")
 	cfg.QwenKey = os.Getenv("VENBOTGO_QWEN_KEY")
 	cfg.GeminiKey = os.Getenv("VENBOTGO_GEMINI_KEY")
 	cfg.WolframID = os.Getenv("VENBOTGO_WOLFRAM_ID")
@@ -59,6 +64,9 @@ func Load(path string) (Config, error) {
 	}
 	if cfg.SourceURL != "" && !validURL(cfg.SourceURL, false) {
 		return cfg, errors.New("source_url must be an HTTPS URL")
+	}
+	if cfg.PageProxy != "" && !validURL(cfg.PageProxy, false) {
+		return cfg, errors.New("page_proxy must be an HTTPS URL")
 	}
 	if cfg.QwenURL != "" && !validURL(cfg.QwenURL, true) {
 		return cfg, errors.New("qwen_url must be an HTTP or HTTPS endpoint")

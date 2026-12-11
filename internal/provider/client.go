@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,7 +19,15 @@ type Client struct {
 
 func New() *Client {
 	return &Client{
-		http:  &http.Client{Timeout: 2 * time.Minute},
+		http: &http.Client{
+			Timeout: 2 * time.Minute,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) > 4 || via[0].Method != http.MethodGet || len(via[0].Header) > 0 {
+					return http.ErrUseLastResponse
+				}
+				return nil
+			},
+		},
 		slots: make(chan struct{}, 8),
 		keys:  &keyMap{},
 	}
@@ -41,7 +50,7 @@ func (c *Client) request(req *http.Request, limit int64) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("upstream returned HTTP %d", resp.StatusCode)
+		return nil, statusError(resp.StatusCode)
 	}
 	if resp.ContentLength > limit {
 		return nil, ErrTooLarge
@@ -69,4 +78,28 @@ func (c *Client) getJSON(ctx context.Context, url string, limit int64, out any) 
 		return err
 	}
 	return json.Unmarshal(data, out)
+}
+
+type statusError int
+
+func (e statusError) Error() string {
+	return fmt.Sprintf("upstream returned HTTP %d", e)
+}
+
+func (c *Client) postJSON(ctx context.Context, endpoint string, headers http.Header, body, out any) error {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header = headers
+	req.Header.Set("Content-Type", "application/json")
+	response, err := c.request(req, 2<<20)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(response, out)
 }

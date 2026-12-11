@@ -22,6 +22,7 @@ type Input struct {
 	Target      *discord.GuildUser
 	Quote       *discord.Message
 	Attachments []discord.Attachment
+	QuotedFiles []discord.Attachment
 }
 
 type Handler func(context.Context, Input) api.SendMessageData
@@ -91,6 +92,7 @@ func New(cfg config.Config) *Registry {
 	r.addLookups()
 	r.addUtilities(cfg)
 	r.addMedia()
+	r.addAI(cfg)
 	if cfg.OCR {
 		r.addOCR()
 	}
