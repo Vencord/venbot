@@ -15,16 +15,20 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 	if e.AppID != b.cfg.ApplicationID || !e.SenderID().IsValid() {
 		return
 	}
+
 	ack, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
+
 	respond := func(kind api.InteractionResponseType, data *api.InteractionResponseData) bool {
 		response := api.InteractionResponse{Type: kind, Data: data}
 		if err := b.client.WithContext(ack).RespondInteraction(e.ID, e.Token, response); err != nil {
 			report("interaction acknowledgement", err)
 			return false
 		}
+
 		return true
 	}
+
 	reject := func(message string) {
 		respond(api.MessageInteractionWithSource, &api.InteractionResponseData{
 			Content:         option.NewNullableString(message),
@@ -46,18 +50,22 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 				}
 			}
 		}
+
 		respond(api.AutocompleteResult, &api.InteractionResponseData{Choices: choices})
+
 	case *discord.ButtonInteraction:
 		out, ok := b.registry.Button(data.CustomID, e.SenderID())
 		if !ok {
 			reject(out.Content)
 			return
 		}
+
 		respond(api.UpdateMessage, &api.InteractionResponseData{
 			Components:      &out.Components,
 			Flags:           out.Flags,
 			AllowedMentions: noMentions(),
 		})
+
 	case *discord.CommandInteraction:
 		c := b.registry.Names[data.Name]
 		if data.TargetID.IsValid() {
@@ -67,6 +75,7 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 			reject("That command is no longer available.")
 			return
 		}
+
 		in := interactionInput(e, data)
 		if data.Name == "Translate to English" && in.Quote != nil && in.Quote.Content == "" {
 			reject("The selected message has no content to translate.")
@@ -76,6 +85,7 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 			reject("Discord didn't provide the selected item.")
 			return
 		}
+
 		if reason := b.admit(c, e.SenderID()); reason != "" {
 			reject(reason)
 			return
@@ -83,19 +93,24 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 		defer func() {
 			<-b.work
 		}()
+
 		var flags discord.MessageFlags
 		if c.Private || in.Values["ephemeral"] == "true" || forcedPrivate(e) {
 			flags = discord.EphemeralMessage
 		}
+
 		if !respond(api.DeferredMessageInteractionWithSource, &api.InteractionResponseData{Flags: flags}) {
 			return
 		}
+
 		deadline := e.ID.Time().Add(14 * time.Minute)
 		ctx, stop := context.WithDeadline(ctx, deadline)
 		defer stop()
+
 		in.Progress = func(note string) {
 			b.editInteraction(ctx, e, api.SendMessageData{Content: note})
 		}
+
 		out := b.run(ctx, c, in)
 		if err := b.editInteraction(ctx, e, out); err != nil {
 			report("interaction edit", err)
@@ -112,6 +127,7 @@ func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, 
 		AllowedMentions: noMentions(),
 		Files:           out.Files,
 	}
+
 	if out.Content != "" {
 		edit.Content = option.NewNullableString(out.Content)
 	}
@@ -121,8 +137,10 @@ func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, 
 	if len(out.Embeds) > 0 {
 		edit.Embeds = &out.Embeds
 	}
+
 	send, done := context.WithTimeout(ctx, 20*time.Second)
 	defer done()
+
 	_, err := b.client.WithContext(send).EditInteractionResponse(e.AppID, e.Token, edit)
 	return err
 }
@@ -131,14 +149,17 @@ func forcedPrivate(e *discord.InteractionEvent) bool {
 	if e.Context == nil || *e.Context != discord.GuildContext {
 		return false
 	}
+
 	_, guildInstall := e.AuthorizingIntegrationOwners[discord.GuildInstall]
 	_, userInstall := e.AuthorizingIntegrationOwners[discord.UserInstall]
 	if !userInstall || guildInstall {
 		return false
 	}
+
 	if e.Member != nil && e.Member.Permissions != nil && !e.Member.Permissions.Has(discord.PermissionUseExternalApps) {
 		return true
 	}
+
 	return !e.AppPermissions.Has(discord.PermissionSendMessages)
 }
 
@@ -149,16 +170,19 @@ func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteract
 		GuildID: e.GuildID,
 		Values:  make(map[string]string),
 	}
+
 	userID := data.TargetUserID()
 	if msg, ok := data.Resolved.Messages[data.TargetMessageID()]; ok {
 		in.Quote = &msg
 	}
+
 	for _, opt := range data.Options {
 		switch opt.Type {
 		case discord.UserOptionType:
 			id, _ := opt.SnowflakeValue()
 			userID = discord.UserID(id)
 			in.Values[opt.Name] = opt.String()
+
 		case discord.AttachmentOptionType:
 			id, _ := opt.SnowflakeValue()
 			if file, ok := data.Resolved.Attachments[discord.AttachmentID(id)]; ok {
@@ -168,15 +192,18 @@ func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteract
 					in.Attachments = append(in.Attachments, file)
 				}
 			}
+
 		default:
 			in.Values[opt.Name] = opt.String()
 		}
 	}
+
 	if user, ok := data.Resolved.Users[userID]; ok {
 		in.Target = &discord.GuildUser{User: user}
 		if member, ok := data.Resolved.Members[userID]; ok {
 			in.Target.Member = &member
 		}
 	}
+
 	return in
 }

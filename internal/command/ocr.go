@@ -15,6 +15,7 @@ func (r *Registry) addOCR() {
 	if _, err := exec.LookPath("tesseract"); err != nil {
 		return
 	}
+
 	r.add(Command{
 		Name:        "ocr",
 		Description: "Extract text from an image",
@@ -23,6 +24,7 @@ func (r *Registry) addOCR() {
 		Private:     true,
 		Menu:        "OCR",
 		MenuType:    discord.MessageCommand,
+
 		Options: discord.CommandOptions{
 			&discord.AttachmentOption{
 				OptionName:  "image",
@@ -30,6 +32,7 @@ func (r *Registry) addOCR() {
 				Required:    true,
 			},
 		},
+
 		Run: r.withImages(r.ocr),
 	})
 }
@@ -42,6 +45,7 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 	if len(files) == 0 {
 		return text("No attachments found.")
 	}
+
 	for _, file := range files {
 		if file.ContentType != "" && !strings.HasPrefix(file.ContentType, "image/") {
 			continue
@@ -49,10 +53,12 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 		if file.Size > 8<<20 {
 			return text("Please use an image under 8 MiB.")
 		}
+
 		data, err := r.provider.Download(ctx, string(file.URL), 8<<20)
 		if err != nil {
 			return text("Couldn't download that image.")
 		}
+
 		result, err := media.OCR(ctx, data)
 		if err != nil {
 			return text("Couldn't read that image. Try a smaller PNG or JPEG.")
@@ -60,7 +66,9 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 		if result == "" {
 			return text("No text found.")
 		}
+
 		return text("## Extracted text\n" + codeblock(result))
 	}
+
 	return text("Attach an image or reply to one.")
 }

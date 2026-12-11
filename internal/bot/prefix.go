@@ -31,10 +31,12 @@ type reply struct {
 func (state *recent) previous(id discord.MessageID) reply {
 	state.Lock()
 	defer state.Unlock()
+
 	entry := state.replies[id]
 	if time.Now().After(entry.expires) {
 		return reply{}
 	}
+
 	return entry
 }
 
@@ -43,13 +45,16 @@ func (b *bot) prefix(content string) (prefix, alias, raw string) {
 		if len(content) < len(p) || !strings.EqualFold(content[:len(p)], p) {
 			continue
 		}
+
 		rest := strings.TrimSpace(content[len(p):])
 		split := strings.IndexFunc(rest, unicode.IsSpace)
 		if split < 0 {
 			return p, strings.ToLower(rest), ""
 		}
+
 		return p, strings.ToLower(rest[:split]), strings.TrimSpace(rest[split:])
 	}
+
 	return "", "", ""
 }
 
@@ -60,6 +65,7 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 	if edited && (!msg.EditedTimestamp.IsValid() || time.Since(msg.EditedTimestamp.Time()) > 5*time.Minute) {
 		return
 	}
+
 	b.state.Lock()
 	if len(b.state.users) < 2000 {
 		b.state.users[msg.Author.Username] = seenUser{
@@ -68,37 +74,45 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		}
 	}
 	b.state.Unlock()
+
 	prefix, alias, raw := b.prefix(msg.Content)
 	c := b.registry.Names[alias]
 	if c == nil {
 		return
 	}
+
 	updated := msg.Timestamp.Time()
 	if edited {
 		updated = msg.EditedTimestamp.Time()
 	}
+
 	hash := sha256.Sum256([]byte(msg.Content))
 	previous := b.state.previous(msg.ID)
 	if previous.hash == hash || updated.Before(previous.updated) {
 		return
 	}
+
 	if reason := b.admit(c, msg.Author.ID); reason != "" {
 		if reason == slowDown {
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
+
 			client := b.client.WithContext(ctx)
 			client.React(msg.ChannelID, msg.ID, "🛑")
+
 			snail := b.registry.Emoji["snailcat"].APIString()
 			if snail == "" {
 				snail = "🐌"
 			}
 			client.React(msg.ChannelID, msg.ID, snail)
 		}
+
 		return
 	}
 	defer func() {
 		<-b.work
 	}()
+
 	in := command.Input{
 		Alias:       alias,
 		Prefix:      prefix,
@@ -108,6 +122,7 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		Quote:       msg.ReferencedMessage,
 		Attachments: msg.Attachments,
 	}
+
 	if in.Quote == nil && msg.Reference != nil && msg.Reference.Type == discord.MessageReferenceTypeDefault {
 		switch c.Name {
 		case "ocr", "gif", "translate", "chars", "gemini", "qwen":
@@ -116,17 +131,21 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 			cancel()
 		}
 	}
+
 	if user := in.Values["user"]; user != "" {
 		in.Target = b.resolve(ctx, msg, in.Sender, user)
 	}
+
 	if c.Name == "qwen" || c.Name == "gemini" {
 		typing, cancel := context.WithTimeout(ctx, 2*time.Second)
 		b.client.WithContext(typing).Typing(msg.ChannelID)
 		cancel()
 	}
+
 	in.Progress = func(note string) {
 		b.writeReply(ctx, msg, hash, updated, api.SendMessageData{Content: note})
 	}
+
 	out := b.run(ctx, c, in)
 	b.writeReply(ctx, msg, hash, updated, out)
 }
@@ -136,24 +155,30 @@ func (b *bot) writeReply(ctx context.Context, msg *discord.Message, hash [32]byt
 	lock := &b.sends[uint64(msg.ID>>22)%uint64(len(b.sends))]
 	lock.Lock()
 	defer lock.Unlock()
+
 	previous := b.state.previous(msg.ID)
 	if updated.Before(previous.updated) {
 		return
 	}
+
 	send, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+
 	sent, err := sendReply(b.client.WithContext(send), msg, previous, out)
 	if err != nil && (len(out.Files) > 0 || len(out.Embeds) > 0) {
 		report("prefix upload", err)
 		out = api.SendMessageData{Content: "I couldn't send the result. Check file and embed permissions."}
 		sent, err = sendReply(b.client.WithContext(send), msg, previous, out)
 	}
+
 	if err != nil {
 		report("prefix reply", err)
 		return
 	}
+
 	b.state.Lock()
 	defer b.state.Unlock()
+
 	if len(b.state.replies) < 5000 || previous.id.IsValid() {
 		b.state.replies[msg.ID] = reply{
 			id:      sent.ID,
@@ -173,38 +198,48 @@ func (b *bot) resolve(ctx context.Context, msg *discord.Message, sender discord.
 	matches := func(user discord.User) bool {
 		return user.ID == discord.UserID(id) || user.Username == value
 	}
+
 	if matches(sender.User) {
 		return &sender
 	}
+
 	for _, mention := range msg.Mentions {
 		if matches(mention.User) {
 			return &mention
 		}
 	}
+
 	if quoted := msg.ReferencedMessage; quoted != nil && matches(quoted.Author) {
 		return &discord.GuildUser{User: quoted.Author}
 	}
+
 	if !id.IsValid() {
 		b.state.Lock()
 		user := b.state.users[value]
 		b.state.Unlock()
+
 		if time.Now().After(user.expires) {
 			return nil
 		}
+
 		id = discord.Snowflake(user.id)
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
+
 	client := b.client.WithContext(ctx)
 	if msg.GuildID.IsValid() {
 		if member, err := client.Member(msg.GuildID, discord.UserID(id)); err == nil {
 			return &discord.GuildUser{User: member.User, Member: member}
 		}
 	}
+
 	user, err := client.User(discord.UserID(id))
 	if err != nil {
 		return nil
 	}
+
 	return &discord.GuildUser{User: *user}
 }
 
@@ -215,6 +250,7 @@ func missing(err error) bool {
 
 func sendReply(client *api.Client, msg *discord.Message, previous reply, out api.SendMessageData) (*discord.Message, error) {
 	out.AllowedMentions = noMentions()
+
 	rewind := func() {
 		for _, file := range out.Files {
 			if reader, ok := file.Reader.(io.Seeker); ok {
@@ -222,6 +258,7 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 			}
 		}
 	}
+
 	if previous.id.IsValid() {
 		// Discord cannot remove the V2 flag once set.
 		if previous.v2 && out.Flags&discord.IsComponentsV2 == 0 {
@@ -242,13 +279,16 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 			if out.Flags&discord.IsComponentsV2 != 0 {
 				edit.Content = option.NullString
 			}
+
 			sent, err := client.EditMessageComplex(msg.ChannelID, previous.id, edit)
 			if !missing(err) {
 				return sent, err
 			}
+
 			rewind()
 		}
 	}
+
 	out.Reference = &discord.MessageReference{MessageID: msg.ID}
 	sent, err := client.SendMessageComplex(msg.ChannelID, out)
 	if missing(err) {
@@ -256,6 +296,7 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 		out.Reference = nil
 		return client.SendMessageComplex(msg.ChannelID, out)
 	}
+
 	return sent, err
 }
 
@@ -265,6 +306,7 @@ func (b *bot) reaction(ctx context.Context, event *gateway.MessageReactionAddEve
 	default:
 		return
 	}
+
 	b.state.Lock()
 	var source discord.MessageID
 	for id, entry := range b.state.replies {
@@ -274,11 +316,14 @@ func (b *bot) reaction(ctx context.Context, event *gateway.MessageReactionAddEve
 		}
 	}
 	b.state.Unlock()
+
 	if !source.IsValid() {
 		return
 	}
+
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+
 	err := b.client.WithContext(ctx).DeleteMessage(event.ChannelID, event.MessageID, "")
 	if err == nil || missing(err) {
 		b.state.Lock()

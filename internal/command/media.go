@@ -20,6 +20,7 @@ func (r *Registry) withImages(run Handler) Handler {
 			defer func() {
 				<-r.images
 			}()
+
 			return run(ctx, in)
 		case <-ctx.Done():
 			return text("Image processing timed out.")
@@ -37,11 +38,13 @@ func (r *Registry) addMedia() {
 		Options:     discord.CommandOptions{stringOption("color", "Color name, hex or decimal (default random)", false)},
 		Run:         r.withImages(cozy),
 	})
+
 	r.add(Command{
 		Name:        "gif",
 		Category:    "Media",
 		Description: "Insert a user's avatar into a GIF template",
 		Usage:       "<hammer | talking | jumpscare> [-reverse | --reverse | -r] [@user]",
+
 		Options: discord.CommandOptions{
 			&discord.StringOption{
 				OptionName:  "template",
@@ -56,14 +59,17 @@ func (r *Registry) addMedia() {
 			userOption(false),
 			&discord.BooleanOption{OptionName: "reverse", Description: "Play the template backwards"},
 		},
+
 		ParsePrefix: gifArgs,
 		Run:         r.withImages(r.avatar),
 	})
+
 	r.add(Command{
 		Name:        "anti",
 		Category:    "Media",
 		Description: "Overlay ❌ over someone's avatar",
 		Usage:       "<@user> [strokeWidth = 30]",
+
 		Options: discord.CommandOptions{
 			userOption(true),
 			&discord.NumberOption{
@@ -73,6 +79,7 @@ func (r *Registry) addMedia() {
 				Max:         option.NewFloat(100),
 			},
 		},
+
 		Menu:     "Anti",
 		MenuType: discord.UserCommand,
 		Run:      r.withImages(r.avatar),
@@ -84,6 +91,7 @@ func cozy(_ context.Context, in Input) api.SendMessageData {
 	if err != nil {
 		return text("Invalid color. Try #ff8800 or orange.")
 	}
+
 	return file("blobcatcozy.png", data)
 }
 
@@ -94,6 +102,7 @@ func gifArgs(raw string) map[string]string {
 			values["template"] = arg
 			continue
 		}
+
 		switch arg {
 		case "-reverse", "--reverse", "-r":
 			values["reverse"] = "true"
@@ -101,6 +110,7 @@ func gifArgs(raw string) map[string]string {
 			values["user"] = arg
 		}
 	}
+
 	return values
 }
 
@@ -108,12 +118,14 @@ func (r *Registry) avatar(ctx context.Context, in Input) api.SendMessageData {
 	target := in.Target
 	template := in.Values["template"]
 	width := 30.0
+
 	if in.Alias == "gif" {
 		switch template {
 		case "hammer", "talking", "jumpscare":
 		default:
 			return text("Available templates: hammer, talking, jumpscare")
 		}
+
 		if target == nil && in.Values["user"] == "" {
 			target = &in.Sender
 			if in.Quote != nil {
@@ -127,19 +139,23 @@ func (r *Registry) avatar(ctx context.Context, in Input) api.SendMessageData {
 		}
 		width = parsed
 	}
+
 	if target == nil {
 		return text("Unknown user")
 	}
+
 	url := target.AvatarURL()
 	if target.Member != nil && target.Member.Avatar != "" && in.GuildID.IsValid() {
 		member := *target.Member
 		member.User = target.User
 		url = member.AvatarURL(in.GuildID)
 	}
+
 	data, err := r.provider.Download(ctx, url+"?size=256", 8<<20)
 	if err != nil {
 		return text("Couldn't download that avatar.")
 	}
+
 	var name string
 	var result []byte
 	if in.Alias == "gif" {
@@ -148,8 +164,10 @@ func (r *Registry) avatar(ctx context.Context, in Input) api.SendMessageData {
 		result, err = media.Anti(ctx, data, width)
 		name = "anti-" + target.Username + ".gif"
 	}
+
 	if err != nil {
 		return text("Couldn't render that avatar. Try a smaller or shorter animation.")
 	}
+
 	return file(name, result)
 }

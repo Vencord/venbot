@@ -14,6 +14,7 @@ func text(content string) api.SendMessageData {
 	if length(content) > 2000 {
 		return file("response.txt", []byte(content))
 	}
+
 	return api.SendMessageData{Content: content}
 }
 
@@ -58,6 +59,7 @@ func length(s string) int {
 	for _, char := range s {
 		n += utf16.RuneLen(char)
 	}
+
 	return n
 }
 
@@ -65,6 +67,7 @@ func truncate(s string, limit int) string {
 	if length(s) <= limit {
 		return s
 	}
+
 	remaining := limit - 3
 	for i, char := range s {
 		remaining -= utf16.RuneLen(char)
@@ -72,5 +75,6 @@ func truncate(s string, limit int) string {
 			return s[:i] + "..."
 		}
 	}
+
 	return s
 }

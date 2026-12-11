@@ -24,6 +24,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Description: "Check if Discord incidents are happening",
 		Run:         r.status,
 	})
+
 	r.add(Command{
 		Name:        "minky",
 		Category:    "Utilities",
@@ -31,6 +32,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 		Description: "minker",
 		Run:         r.mink,
 	})
+
 	if cfg.TranslateKey != "" {
 		r.restricted(cfg, Command{
 			Name:        "translate",
@@ -39,6 +41,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 			Description: "Translate text between languages",
 			Usage:       "<text> or reply to a message. Use /translate to choose languages.",
 			Raw:         true,
+
 			Options: discord.CommandOptions{
 				stringOption("text", "Text to translate", true),
 				&discord.StringOption{
@@ -56,14 +59,17 @@ func (r *Registry) addUtilities(cfg config.Config) {
 					Description: "Only show the response to you",
 				},
 			},
+
 			Menu:     "Translate to English",
 			MenuType: discord.MessageCommand,
 			Complete: completeLanguage,
+
 			Run: func(ctx context.Context, in Input) api.SendMessageData {
 				return r.translate(ctx, in, cfg.TranslateKey)
 			},
 		})
 	}
+
 	if cfg.WolframID != "" {
 		r.restricted(cfg, Command{
 			Name:        "wolfram",
@@ -73,12 +79,15 @@ func (r *Registry) addUtilities(cfg config.Config) {
 			Usage:       "<query>",
 			Raw:         true,
 			Options:     discord.CommandOptions{stringOption("query", "What to calculate", true)},
+
 			Run: func(ctx context.Context, in Input) api.SendMessageData {
 				query := in.Values["query"]
 				if query == "" {
 					return text("What should I calculate?")
 				}
+
 				result := r.provider.Wolfram(ctx, cfg.WolframID, query)
+
 				return api.SendMessageData{
 					Embeds: []discord.Embed{
 						{
@@ -93,6 +102,7 @@ func (r *Registry) addUtilities(cfg config.Config) {
 			},
 		})
 	}
+
 	if cfg.TenorKey != "" {
 		r.restricted(cfg, Command{
 			Name:        "emoji-kitchen",
@@ -100,10 +110,12 @@ func (r *Registry) addUtilities(cfg config.Config) {
 			Aliases:     []string{"cook", "kitchen", "emojikitchen"},
 			Description: "Cook up an emoji",
 			Usage:       "<emoji1> [emoji2]",
+
 			Options: discord.CommandOptions{
 				stringOption("first", "First emoji, or both together", true),
 				stringOption("second", "Second emoji", false),
 			},
+
 			Run: func(ctx context.Context, in Input) api.SendMessageData {
 				return r.cook(ctx, in, cfg.TenorKey)
 			},
@@ -123,16 +135,19 @@ func (r *Registry) icon(name, fallback string) string {
 	if emoji, ok := r.Emoji[name]; ok {
 		return emoji.String()
 	}
+
 	return fallback
 }
 
 func completeLanguage(field, query string) []discord.StringChoice {
 	query = strings.ToLower(query)
+
 	var choices []discord.StringChoice
 	for _, lang := range languages {
 		if field == "to" && lang.code == "auto" {
 			continue
 		}
+
 		if strings.Contains(strings.ToLower(lang.code+" "+lang.name), query) {
 			choices = append(choices, discord.StringChoice{
 				Name:  lang.flag + " " + lang.name,
@@ -140,6 +155,7 @@ func completeLanguage(field, query string) []discord.StringChoice {
 			})
 		}
 	}
+
 	return choices
 }
 
@@ -149,6 +165,7 @@ func findLanguage(value string) language {
 			return lang
 		}
 	}
+
 	return language{flag: "🏳️", name: "Unknown Language"}
 }
 
@@ -160,6 +177,7 @@ func (r *Registry) translate(ctx context.Context, in Input, key string) api.Send
 	if value == "" {
 		return text("The selected message has no content to translate.")
 	}
+
 	from, to := in.Values["from"], in.Values["to"]
 	if from == "" {
 		from = "auto"
@@ -167,25 +185,30 @@ func (r *Registry) translate(ctx context.Context, in Input, key string) api.Send
 	if to == "" {
 		to = "en"
 	}
+
 	source, target := findLanguage(from), findLanguage(to)
 	if source.code == "" || target.code == "" || target.code == "auto" {
 		return text("Choose a supported language from the suggestions.")
 	}
+
 	result, err := r.provider.Translate(ctx, key, value, source.code, target.code)
 	if err != nil {
 		return text("Couldn't translate that right now. Try again later.")
 	}
+
 	detected := findLanguage(result.Source)
 	footer := fmt.Sprintf("-# %s ` %s %s ` -> ` %s %s `",
 		r.icon("google_translate", "🌐"),
 		detected.flag, detected.name,
 		target.flag, target.name,
 	)
+
 	if length(result.Text)+length(footer) > 4000 {
 		out := file("translation.txt", []byte(result.Text))
 		out.Content = footer
 		return out
 	}
+
 	return components(panel(result.Text, footer))
 }
 
@@ -197,14 +220,17 @@ func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessa
 		if match := mention.FindStringSubmatch(first); match != nil {
 			if in.Progress != nil {
 				in.Progress(fmt.Sprintf("🧑‍🍳 Cooking <@%s>... 🍳", match[1]))
+
 				select {
 				case <-ctx.Done():
 					return text("Cooking cancelled.")
 				case <-time.After(time.Duration(1000+rand.IntN(4001)) * time.Millisecond):
 				}
 			}
+
 			return text(fmt.Sprintf("🧑‍🍳 Finished cooking <@%s>! 🍽️", match[1]))
 		}
+
 		parts := graphemes.FromString(first)
 		if parts.Next() {
 			first = parts.Value()
@@ -213,9 +239,11 @@ func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessa
 			second = parts.Value()
 		}
 	}
+
 	if first == "" || second == "" {
 		return text("Give me two emoji to cook.")
 	}
+
 	image, err := r.provider.Cook(ctx, key, first, second)
 	if err != nil {
 		return text("The kitchen is closed right now. Try again later.")
@@ -223,6 +251,7 @@ func (r *Registry) cook(ctx context.Context, in Input, key string) api.SendMessa
 	if image == "" {
 		return text("🧑‍🍳 No recipe found 🫨")
 	}
+
 	return api.SendMessageData{
 		Content: "🧑‍🍳",
 		Embeds: []discord.Embed{
@@ -236,5 +265,6 @@ func (r *Registry) mink(ctx context.Context, _ Input) api.SendMessageData {
 	if err != nil || !strings.HasPrefix(http.DetectContentType(data), "image/") {
 		return text("no mink :(")
 	}
+
 	return file("mink.jpeg", data)
 }

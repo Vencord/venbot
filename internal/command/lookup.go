@@ -28,16 +28,19 @@ func (r *Registry) addLookups() {
 		MenuType:    discord.MessageCommand,
 		Run:         chars,
 	})
+
 	r.add(Command{
 		Name:        "intl",
 		Category:    "Info",
 		Aliases:     []string{"hash"},
 		Description: "Look up or hash an Intl key. Works both ways",
 		Usage:       "<hash or key>",
+
 		Options: discord.CommandOptions{
 			stringOption("key", "Localization key or hash", true),
 			&discord.BooleanOption{OptionName: "hash", Description: "Also hash unknown six-character strings"},
 		},
+
 		Run: r.intl,
 	})
 }
@@ -50,23 +53,29 @@ func chars(_ context.Context, in Input) api.SendMessageData {
 	if value == "" {
 		return text("https://www.youtube.com/watch?v=hiRacdl02w4")
 	}
+
 	var result strings.Builder
 	result.WriteString("\u200b")
+
 	for _, char := range value {
 		name := runenames.Name(char)
 		if name == "" {
 			name = "?"
 		}
+
 		glyph := string(char)
 		if unicode.IsControl(char) || unicode.Is(unicode.Bidi_Control, char) {
 			glyph = fmt.Sprintf("%U", char)
 		}
+
 		fmt.Fprintf(&result, "``\u200b %s \u200b`` %s\n", glyph, name)
 	}
+
 	output := strings.TrimSuffix(result.String(), "\n")
 	if length(output) > 2000 {
 		return text("Result too long D:")
 	}
+
 	return text(output)
 }
 
@@ -77,17 +86,21 @@ func (r *Registry) intl(ctx context.Context, in Input) api.SendMessageData {
 	if key == "" {
 		return text("Give me an Intl key or hash.")
 	}
+
 	value, err := r.provider.Lookup(ctx, key)
 	if value != "" {
 		return text(value)
 	}
+
 	if length(key) != 6 || intlKey.MatchString(key) || in.Alias == "hash" || in.Values["hash"] == "true" {
 		var digest [8]byte
 		binary.LittleEndian.PutUint64(digest[:], xxhash.Sum64String(key))
 		return text(base64.RawStdEncoding.EncodeToString(digest[:])[:6])
 	}
+
 	if err != nil {
 		return text("The Intl mapping is unavailable. Try again later.")
 	}
+
 	return text("Nothing found :(")
 }

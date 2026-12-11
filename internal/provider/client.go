@@ -25,6 +25,7 @@ func New() *Client {
 				if len(via) > 4 || via[0].Method != http.MethodGet || len(via[0].Header) > 0 {
 					return http.ErrUseLastResponse
 				}
+
 				return nil
 			},
 		},
@@ -49,31 +50,37 @@ func (c *Client) exchange(req *http.Request, limit int64) ([]byte, http.Header, 
 	case <-req.Context().Done():
 		return nil, nil, req.Context().Err()
 	}
+
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer resp.Body.Close()
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, nil, statusError(resp.StatusCode)
 	}
 	if resp.ContentLength > limit {
 		return nil, nil, ErrTooLarge
 	}
+
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if int64(len(data)) > limit {
 		return nil, nil, ErrTooLarge
 	}
+
 	return data, resp.Header, err
 }
 
 func (c *Client) Download(ctx context.Context, url string, limit int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
+
 	return c.request(req, limit)
 }
 
@@ -82,6 +89,7 @@ func (c *Client) getJSON(ctx context.Context, url string, limit int64, out any) 
 	if err != nil {
 		return err
 	}
+
 	return json.Unmarshal(data, out)
 }
 
@@ -96,15 +104,19 @@ func (c *Client) postJSON(ctx context.Context, endpoint string, headers http.Hea
 	if err != nil {
 		return err
 	}
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
+
 	req.Header = headers
 	req.Header.Set("Content-Type", "application/json")
+
 	response, err := c.request(req, 2<<20)
 	if err != nil {
 		return err
 	}
+
 	return json.Unmarshal(response, out)
 }

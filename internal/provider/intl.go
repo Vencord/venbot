@@ -18,6 +18,7 @@ func (c *Client) Lookup(ctx context.Context, key string) (string, error) {
 	cache := c.keys
 	cache.Lock()
 	defer cache.Unlock()
+
 	if time.Now().After(cache.refresh) {
 		var values map[string]string
 		err := c.getJSON(ctx, "https://sadan.zip/assets/key-mappings.json", 16<<20, &values)
@@ -28,12 +29,15 @@ func (c *Client) Lookup(ctx context.Context, key string) (string, error) {
 			for name, hash := range values {
 				both[hash] = name
 			}
+
 			cache.values = both
 			cache.refresh = time.Now().Add(time.Hour)
 		}
 	}
+
 	if cache.values == nil {
 		return "", errors.New("no localization mapping available")
 	}
+
 	return cache.values[key], nil
 }

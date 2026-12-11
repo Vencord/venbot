@@ -49,9 +49,11 @@ func qwenInput(p Prompt) qwenMessage {
 	if len(p.Files) == 0 {
 		return qwenMessage{Role: "user", Content: p.Text}
 	}
+
 	parts := []map[string]any{
 		{"type": "text", "text": p.Text},
 	}
+
 	for _, file := range p.Files {
 		src := "data:" + file.MIME + ";base64," + base64.StdEncoding.EncodeToString(file.Data)
 		parts = append(parts, map[string]any{
@@ -59,6 +61,7 @@ func qwenInput(p Prompt) qwenMessage {
 			"image_url": map[string]string{"url": src},
 		})
 	}
+
 	return qwenMessage{Role: "user", Content: parts}
 }
 
@@ -70,12 +73,15 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 	if cfg.QwenKey != "" {
 		headers.Set("Authorization", "Bearer "+cfg.QwenKey)
 	}
+
 	messages := []qwenMessage{{Role: "system", Content: instruction}}
 	for _, p := range input {
 		messages = append(messages, qwenInput(p))
 	}
+
 	tools := newTools(cfg)
 	retried := false
+
 	for turn := range 5 {
 		request := map[string]any{
 			"model":                cfg.QwenModel,
@@ -85,11 +91,13 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 			"chat_template_kwargs": map[string]string{"reasoning_effort": "low"},
 			"tool_choice":          "none",
 		}
+
 		available := tools.available()
 		if turn < 4 && len(available) > 0 {
 			request["tools"] = available
 			request["tool_choice"] = "auto"
 		}
+
 		var result struct {
 			Choices []struct{ Message qwenMessage }
 		}
@@ -99,20 +107,24 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 		if len(result.Choices) == 0 {
 			return "Qwen returned an empty response.", nil
 		}
+
 		msg := result.Choices[0].Message
 		if len(msg.Calls) > 0 && len(msg.Calls) <= 4 && turn < 4 && len(available) > 0 {
 			messages = append(messages, msg)
+
 			for _, call := range msg.Calls {
 				var args map[string]string
 				if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
 					args = nil
 				}
+
 				switch call.Function.Name {
 				case "search_web":
 					progress("Searching the web...")
 				case "fetch_page":
 					progress("Reading a web page...")
 				}
+
 				result := tools.run(ctx, c, call.Function.Name, args)
 				data, _ := json.Marshal(result)
 				messages = append(messages, qwenMessage{
@@ -121,25 +133,31 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 					Content: string(data),
 				})
 			}
+
 			progress("Reviewing the tool results...")
 			continue
 		}
+
 		answer, _ := msg.Content.(string)
 		if len(msg.Calls) == 0 && !toolMarkup.MatchString(answer) {
 			if strings.TrimSpace(answer) == "" {
 				return "Qwen returned an empty response.", nil
 			}
+
 			return strings.TrimSpace(answer), nil
 		}
+
 		if retried {
 			break
 		}
+
 		retried = true
 		messages = append(messages, qwenMessage{
 			Role:    "user",
 			Content: "Finish the original request in plain text.",
 		})
 	}
+
 	return "Qwen could not finish the tool request.", nil
 }
 
@@ -155,6 +173,7 @@ func geminiInput(p Prompt) geminiTurn {
 	if p.Text != "" {
 		turn.Parts = append(turn.Parts, map[string]any{"text": p.Text})
 	}
+
 	for _, file := range p.Files {
 		if file.URI != "" {
 			turn.Parts = append(turn.Parts, map[string]any{
@@ -164,11 +183,13 @@ func geminiInput(p Prompt) geminiTurn {
 			turn.Parts = append(turn.Parts, map[string]any{"inlineData": file})
 		}
 	}
+
 	for _, match := range youtube.FindAllStringSubmatch(p.Text, 5) {
 		turn.Parts = append(turn.Parts, map[string]any{
 			"fileData": map[string]string{"fileUri": "https://www.youtube.com/watch?v=" + match[1]},
 		})
 	}
+
 	return turn
 }
 
@@ -177,6 +198,7 @@ func (c *Client) Gemini(ctx context.Context, cfg config.Config, models []string,
 	for _, p := range input {
 		turns = append(turns, geminiInput(p))
 	}
+
 	for _, model := range models {
 		answer, err := c.generate(ctx, cfg, model, turns)
 		switch err {
@@ -186,6 +208,7 @@ func (c *Client) Gemini(ctx context.Context, cfg config.Config, models []string,
 			return answer, model, err
 		}
 	}
+
 	return "", "", errors.New("Gemini models unavailable")
 }
 
@@ -193,16 +216,19 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 	endpoint := "https://generativelanguage.googleapis.com/v1beta/models/" + url.PathEscape(model) + ":generateContent"
 	headers := make(http.Header)
 	headers.Set("x-goog-api-key", cfg.GeminiKey)
+
 	generation := map[string]any{"maxOutputTokens": 4000}
 	request := map[string]any{
 		"contents":         turns,
 		"generationConfig": generation,
 	}
+
 	useSearch := false
 	if !strings.HasPrefix(model, "gemma") {
 		request["systemInstruction"] = map[string]any{
 			"parts": []map[string]string{{"text": instruction}},
 		}
+
 		if strings.HasPrefix(model, "gemini-2.5") {
 			request["tools"] = []any{map[string]any{"googleSearch": struct{}{}}}
 			generation["thinkingConfig"] = map[string]int{"thinkingBudget": -1}
@@ -214,6 +240,7 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 			}
 		}
 	}
+
 	for turn := range 2 {
 		var response struct {
 			Candidates     []struct{ Content geminiTurn }
@@ -228,13 +255,16 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 		if len(response.Candidates) == 0 {
 			break
 		}
+
 		reply := response.Candidates[0].Content
 		var answer strings.Builder
 		results := geminiTurn{Role: "user"}
+
 		for _, part := range reply.Parts {
 			if content, ok := part["text"].(string); ok && part["thought"] != true {
 				answer.WriteString(content)
 			}
+
 			call, ok := part["functionCall"].(map[string]any)
 			if !ok {
 				continue
@@ -242,27 +272,32 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 			if !useSearch || turn > 0 || call["name"] != "search_web" {
 				return "Gemini could not finish the search. Try again.", nil
 			}
+
 			result := map[string]any{"error": "Only one search is available."}
 			if len(results.Parts) == 0 {
 				args, _ := call["args"].(map[string]any)
 				query, _ := args["query"].(string)
 				result = c.search(ctx, cfg.BraveKey, query)
 			}
+
 			function := map[string]any{"name": "search_web", "response": result}
 			if id, ok := call["id"].(string); ok {
 				function["id"] = id
 			}
 			results.Parts = append(results.Parts, map[string]any{"functionResponse": function})
 		}
+
 		if len(results.Parts) > 0 {
 			request["contents"] = append(turns, reply, results)
 			request["toolConfig"] = map[string]any{"functionCallingConfig": map[string]string{"mode": "NONE"}}
 			continue
 		}
+
 		if value := strings.TrimSpace(answer.String()); value != "" {
 			return value, nil
 		}
 		break
 	}
+
 	return "Bro didn't say anything", nil
 }

@@ -24,17 +24,22 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
 	registry := command.New(cfg)
 	if *preview {
 		encoder := json.NewEncoder(os.Stdout)
 		encoder.SetIndent("", "  ")
+
 		if err := encoder.Encode(registry.Registration()); err != nil {
 			log.Fatal(err)
 		}
+
 		return
 	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
 	if err := bot.Run(ctx, cfg, registry, *register); err != nil {
 		log.Fatal(err)
 	}

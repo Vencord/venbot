@@ -41,6 +41,7 @@ type Command struct {
 	Raw         bool
 	Cooldown    time.Duration
 	Users       []discord.UserID
+
 	ParsePrefix func(string) map[string]string
 	Complete    func(field, query string) []discord.StringChoice
 	Run         Handler
@@ -54,17 +55,20 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 	if c.ParsePrefix != nil {
 		return c.ParsePrefix(raw)
 	}
+
 	values := make(map[string]string)
 	if c.Raw {
 		values[c.Options[0].Name()] = raw
 		return values
 	}
+
 	for i, arg := range strings.Fields(raw) {
 		if i >= len(c.Options) {
 			break
 		}
 		values[c.Options[i].Name()] = arg
 	}
+
 	return values
 }
 
@@ -90,15 +94,18 @@ func New(cfg config.Config) *Registry {
 		sourceURL: cfg.SourceURL,
 		started:   time.Now(),
 	}
+
 	r.addInfo(cfg)
 	r.addGames()
 	r.addLookups()
 	r.addUtilities(cfg)
 	r.addMedia()
 	r.addAI(cfg)
+
 	if cfg.OCR {
 		r.addOCR()
 	}
+
 	return r
 }
 
@@ -106,13 +113,16 @@ func (r *Registry) add(c Command) {
 	if c.Cooldown == 0 {
 		c.Cooldown = 10 * time.Second
 	}
+
 	r.Commands = append(r.Commands, &c)
+
 	for _, key := range append([]string{c.Name}, c.Aliases...) {
 		if r.Names[key] != nil {
 			panic("duplicate command: " + key)
 		}
 		r.Names[key] = &c
 	}
+
 	if c.Menu != "" {
 		r.Menus[c.Menu] = &c
 	}
@@ -134,6 +144,7 @@ func (r *Registry) Registration() []api.CreateCommandData {
 			},
 		}
 		commands = append(commands, data)
+
 		if c.Menu != "" {
 			data.Name = c.Menu
 			data.Type = c.MenuType
@@ -142,6 +153,7 @@ func (r *Registry) Registration() []api.CreateCommandData {
 			commands = append(commands, data)
 		}
 	}
+
 	return commands
 }
 

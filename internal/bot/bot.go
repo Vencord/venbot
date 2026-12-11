@@ -30,6 +30,7 @@ func Run(ctx context.Context, cfg config.Config, registry *command.Registry, reg
 	if cfg.Token == "" {
 		return errors.New("set VENBOTGO_TOKEN for the new bot")
 	}
+
 	var intents gateway.Intents
 	if len(cfg.Prefixes) > 0 {
 		intents = gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
@@ -37,9 +38,11 @@ func Run(ctx context.Context, cfg config.Config, registry *command.Registry, reg
 			intents |= gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentMessageContent
 		}
 	}
+
 	s := session.NewWithIntents("Bot "+cfg.Token, intents)
 	setup, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
+
 	client := s.Client.WithContext(setup)
 	me, err := client.Me()
 	if err != nil {
@@ -48,16 +51,20 @@ func Run(ctx context.Context, cfg config.Config, registry *command.Registry, reg
 	if !me.Bot || discord.AppID(me.ID) != cfg.ApplicationID {
 		return errors.New("bot identity does not match application_id")
 	}
+
 	if register {
 		if _, err := client.BulkOverwriteCommands(cfg.ApplicationID, registry.Registration()); err != nil {
 			report("registration", err)
 			return errors.New("could not register global commands")
 		}
+
 		return nil
 	}
+
 	if cfg.ApplicationEmoji {
 		registry.Emoji = loadEmoji(client, cfg.ApplicationID)
 	}
+
 	b := &bot{
 		client:   s.Client,
 		cfg:      cfg,
@@ -65,28 +72,35 @@ func Run(ctx context.Context, cfg config.Config, registry *command.Registry, reg
 		work:     make(chan struct{}, 16),
 		state:    newRecent(),
 	}
+
 	s.AddHandler(func(event *gateway.InteractionCreateEvent) {
 		b.interaction(ctx, &event.InteractionEvent)
 	})
+
 	if len(cfg.Prefixes) > 0 {
 		s.AddHandler(func(event *gateway.MessageCreateEvent) {
 			b.message(ctx, &event.Message, event.Member, false)
 		})
+
 		s.AddHandler(func(event *gateway.MessageUpdateEvent) {
 			b.message(ctx, &event.Message, event.Member, true)
 		})
+
 		s.AddHandler(func(event *gateway.MessageReactionAddEvent) {
 			b.reaction(ctx, event)
 		})
 	}
+
 	if err := s.Open(setup); err != nil {
 		return errors.New("could not open the gateway, check connectivity and enabled intents")
 	}
 	cancel()
+
 	log.Print("VenbotGo connected")
 	if err := s.Wait(ctx); err != nil && ctx.Err() == nil {
 		return errors.New("gateway connection closed")
 	}
+
 	return nil
 }
 
@@ -109,12 +123,15 @@ func (b *bot) run(ctx context.Context, c *command.Command, in command.Input) (ou
 			out = api.SendMessageData{Content: "oop, that didn't go well 💥"}
 		}
 	}()
+
 	work, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
+
 	out = c.Run(work, in)
 	if work.Err() != nil {
 		return api.SendMessageData{Content: "That took too long. Please try again."}
 	}
+
 	return out
 }
 
@@ -150,9 +167,11 @@ func (b *bot) admit(c *command.Command, user discord.UserID) string {
 	if !c.Allows(user) {
 		return "You don't have access to this command."
 	}
+
 	state := &b.state
 	state.Lock()
 	defer state.Unlock()
+
 	now := time.Now()
 	if now.After(state.nextSweep) {
 		for k, expiry := range state.cooldowns {
@@ -160,18 +179,22 @@ func (b *bot) admit(c *command.Command, user discord.UserID) string {
 				delete(state.cooldowns, k)
 			}
 		}
+
 		for id, entry := range state.replies {
 			if now.After(entry.expires) {
 				delete(state.replies, id)
 			}
 		}
+
 		for name, user := range state.users {
 			if now.After(user.expires) {
 				delete(state.users, name)
 			}
 		}
+
 		state.nextSweep = now.Add(30 * time.Second)
 	}
+
 	key := limitKey{user, c.Name}
 	if now.Before(state.cooldowns[key]) {
 		return slowDown
@@ -179,6 +202,7 @@ func (b *bot) admit(c *command.Command, user discord.UserID) string {
 	if len(state.cooldowns) >= 10000 {
 		return "I'm busy. Try again shortly."
 	}
+
 	select {
 	case b.work <- struct{}{}:
 		state.cooldowns[key] = now.Add(c.Cooldown)
