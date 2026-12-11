@@ -65,6 +65,7 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 }
 
 type Registry struct {
+	images   chan struct{}
 	Emoji    map[string]discord.Emoji
 	provider *provider.Client
 	Commands []*Command
@@ -76,6 +77,7 @@ type Registry struct {
 
 func New(cfg config.Config) *Registry {
 	r := &Registry{
+		images:   make(chan struct{}, 2),
 		provider: provider.New(),
 		Names:    make(map[string]*Command),
 		Menus:    make(map[string]*Command),
@@ -86,6 +88,9 @@ func New(cfg config.Config) *Registry {
 	r.addGames()
 	r.addLookups()
 	r.addUtilities(cfg)
+	if cfg.OCR {
+		r.addOCR()
+	}
 	return r
 }
 
