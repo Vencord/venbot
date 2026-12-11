@@ -1,0 +1,146 @@
+package command
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/diamondburned/arikawa/v3/api"
+	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/internal/config"
+	"venbotgo/internal/provider"
+)
+
+type Input struct {
+	Alias       string
+	Prefix      string
+	Values      map[string]string
+	Sender      discord.GuildUser
+	GuildID     discord.GuildID
+	Target      *discord.GuildUser
+	Quote       *discord.Message
+	Attachments []discord.Attachment
+}
+
+type Command struct {
+	Name        string
+	Aliases     []string
+	Category    string
+	Description string
+	Usage       string
+	Options     discord.CommandOptions
+	Menu        string
+	MenuType    discord.CommandType
+	Private     bool
+	Raw         bool
+	Cooldown    time.Duration
+	Users       []discord.UserID
+	ParsePrefix func(string) map[string]string
+	Complete    func(field, query string) []discord.StringChoice
+	Run         func(context.Context, Input) api.SendMessageData
+}
+
+func (c *Command) Allows(id discord.UserID) bool {
+	return c.Users == nil || slices.Contains(c.Users, id)
+}
+
+func (c *Command) PrefixValues(raw string) map[string]string {
+	if c.ParsePrefix != nil {
+		return c.ParsePrefix(raw)
+	}
+	values := make(map[string]string)
+	if c.Raw {
+		values[c.Options[0].Name()] = raw
+		return values
+	}
+	for i, arg := range strings.Fields(raw) {
+		if i >= len(c.Options) {
+			break
+		}
+		values[c.Options[i].Name()] = arg
+	}
+	return values
+}
+
+type Registry struct {
+	provider *provider.Client
+	Commands []*Command
+	Names    map[string]*Command
+	Menus    map[string]*Command
+	prefixes []string
+	started  time.Time
+}
+
+func New(cfg config.Config) *Registry {
+	r := &Registry{
+		provider: provider.New(),
+		Names:    make(map[string]*Command),
+		Menus:    make(map[string]*Command),
+		prefixes: cfg.Prefixes,
+		started:  time.Now(),
+	}
+	r.addInfo(cfg)
+	r.addGames()
+	r.addLookups()
+	return r
+}
+
+func (r *Registry) add(c Command) {
+	if c.Users != nil && len(c.Users) == 0 {
+		return
+	}
+	if c.Cooldown == 0 {
+		c.Cooldown = 10 * time.Second
+	}
+	r.Commands = append(r.Commands, &c)
+	for _, key := range append([]string{c.Name}, c.Aliases...) {
+		if r.Names[key] != nil {
+			panic("duplicate command: " + key)
+		}
+		r.Names[key] = &c
+	}
+	if c.Menu != "" {
+		r.Menus[c.Menu] = &c
+	}
+}
+
+func (r *Registry) Registration() []api.CreateCommandData {
+	var commands []api.CreateCommandData
+	for _, c := range r.Commands {
+		data := api.CreateCommandData{
+			Name:             c.Name,
+			Description:      c.Description,
+			Type:             discord.ChatInputCommand,
+			Options:          c.Options,
+			IntegrationTypes: []discord.IntegrationType{discord.GuildInstall, discord.UserInstall},
+			Contexts:         []discord.InteractionContext{discord.GuildContext, discord.BotDMContext, discord.PrivateChannelContext},
+		}
+		commands = append(commands, data)
+		if c.Menu != "" {
+			data.Name = c.Menu
+			data.Type = c.MenuType
+			data.Description = ""
+			data.Options = nil
+			commands = append(commands, data)
+		}
+	}
+	return commands
+}
+
+func stringOption(name, description string, required bool) *discord.StringOption {
+	return &discord.StringOption{
+		OptionName:  name,
+		Description: description,
+		Required:    required,
+	}
+}
+
+func userOption(required bool) *discord.UserOption {
+	return &discord.UserOption{
+		OptionName:  "user",
+		Description: "Whose avatar or profile to use",
+		Required:    required,
+	}
+}

@@ -1,0 +1,76 @@
+package command
+
+import (
+	"bytes"
+	"strings"
+	"unicode/utf16"
+
+	"github.com/diamondburned/arikawa/v3/api"
+	"github.com/diamondburned/arikawa/v3/discord"
+	"github.com/diamondburned/arikawa/v3/utils/sendpart"
+)
+
+func text(content string) api.SendMessageData {
+	if length(content) > 2000 {
+		return file("response.txt", []byte(content))
+	}
+	return api.SendMessageData{Content: content}
+}
+
+func file(name string, data []byte) api.SendMessageData {
+	return api.SendMessageData{
+		Files: []sendpart.File{
+			{Name: name, Reader: bytes.NewReader(data)},
+		},
+	}
+}
+
+func components(items ...discord.TopLevelComponent) api.SendMessageData {
+	return api.SendMessageData{
+		Flags:      discord.IsComponentsV2,
+		Components: items,
+	}
+}
+
+func display(content string) *discord.TextDisplayComponent {
+	return &discord.TextDisplayComponent{Content: content}
+}
+
+func panel(top, bottom string) *discord.ContainerComponent {
+	return &discord.ContainerComponent{
+		Components: []discord.Component{
+			display(top),
+			&discord.SeparatorComponent{
+				Spacing: discord.SeparatorComponentSpacingSmallPadding,
+				Divider: false,
+			},
+			display(bottom),
+		},
+	}
+}
+
+func codeblock(s string) string {
+	return "```\n" + strings.ReplaceAll(s, "`", "`\u200b") + "\n```"
+}
+
+func length(s string) int {
+	n := 0
+	for _, char := range s {
+		n += utf16.RuneLen(char)
+	}
+	return n
+}
+
+func truncate(s string, limit int) string {
+	if length(s) <= limit {
+		return s
+	}
+	remaining := limit - 3
+	for i, char := range s {
+		remaining -= utf16.RuneLen(char)
+		if remaining < 0 {
+			return s[:i] + "..."
+		}
+	}
+	return s
+}

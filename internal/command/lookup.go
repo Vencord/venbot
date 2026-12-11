@@ -1,0 +1,93 @@
+package command
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/binary"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/cespare/xxhash/v2"
+	"github.com/diamondburned/arikawa/v3/api"
+	"github.com/diamondburned/arikawa/v3/discord"
+	"golang.org/x/text/unicode/runenames"
+)
+
+func (r *Registry) addLookups() {
+	r.add(Command{
+		Name:        "chars",
+		Category:    "Utilities",
+		Aliases:     []string{"ch", "charinfo", "char-info"},
+		Description: "Inspect the Unicode characters in a string",
+		Usage:       "<text> or reply to a message",
+		Raw:         true,
+		Options:     discord.CommandOptions{stringOption("text", "Text to inspect", true)},
+		Menu:        "Inspect characters",
+		MenuType:    discord.MessageCommand,
+		Run:         chars,
+	})
+	r.add(Command{
+		Name:        "intl",
+		Category:    "Info",
+		Aliases:     []string{"hash"},
+		Description: "Look up or hash an Intl key. Works both ways",
+		Usage:       "<hash or key>",
+		Options: discord.CommandOptions{
+			stringOption("key", "Localization key or hash", true),
+			&discord.BooleanOption{OptionName: "hash", Description: "Also hash unknown six-character strings"},
+		},
+		Run: r.intl,
+	})
+}
+
+func chars(_ context.Context, in Input) api.SendMessageData {
+	value := strings.ReplaceAll(in.Values["text"], "\n", "")
+	if value == "" && in.Quote != nil {
+		value = in.Quote.Content
+	}
+	if value == "" {
+		return text("https://www.youtube.com/watch?v=hiRacdl02w4")
+	}
+	var result strings.Builder
+	result.WriteString("\u200b")
+	for _, char := range value {
+		name := runenames.Name(char)
+		if name == "" {
+			name = "?"
+		}
+		glyph := string(char)
+		if unicode.IsControl(char) || unicode.Is(unicode.Bidi_Control, char) {
+			glyph = fmt.Sprintf("%U", char)
+		}
+		fmt.Fprintf(&result, "``\u200b %s \u200b`` %s\n", glyph, name)
+	}
+	output := strings.TrimSuffix(result.String(), "\n")
+	if length(output) > 2000 {
+		return text("Result too long D:")
+	}
+	return text(output)
+}
+
+var intlKey = regexp.MustCompile("^[A-Z0-9_]+$")
+
+func (r *Registry) intl(ctx context.Context, in Input) api.SendMessageData {
+	key := in.Values["key"]
+	if key == "" {
+		return text("Give me an Intl key or hash.")
+	}
+	value, err := r.provider.Lookup(ctx, key)
+	if value != "" {
+		return text(value)
+	}
+	if length(key) != 6 || intlKey.MatchString(key) || in.Alias == "hash" || in.Values["hash"] == "true" {
+		var digest [8]byte
+		binary.LittleEndian.PutUint64(digest[:], xxhash.Sum64String(key))
+		return text(base64.RawStdEncoding.EncodeToString(digest[:])[:6])
+	}
+	if err != nil {
+		return text("The Intl mapping is unavailable. Try again later.")
+	}
+	return text("Nothing found :(")
+}
