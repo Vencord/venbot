@@ -1,0 +1,18 @@
+{
+    "application_id": "0",
+    "prefixes": ["vg!"],
+    "guild_prefixes": false,
+    "source_url": "",
+    "application_emoji": false,
+    "ocr": true,
+    "qwen_url": "",
+    "qwen_model": "",
+    "gemini_models": [],
+    "access": {
+        "qwen": [],
+        "gemini": [],
+        "wolfram": [],
+        "emoji-kitchen": [],
+        "translate": []
+    }
+}

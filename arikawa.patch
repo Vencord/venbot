@@ -1,0 +1,209 @@
+diff --git a/api/application.go b/api/application.go
+index 167b3b5..a67a7b5 100644
+--- a/api/application.go
++++ b/api/application.go
+@@ -22,31 +22,35 @@ func (c *Client) CurrentApplication() (*discord.Application, error) {
+ // https://discord.com/developers/docs/interactions/application-commands#create-global-application-command
+ // https://discord.com/developers/docs/interactions/application-commands#bulk-overwrite-guild-application-commands
+ type CreateCommandData struct {
+-	ID                       discord.CommandID      `json:"id,omitempty"`
+-	Name                     string                 `json:"name"`
+-	NameLocalizations        discord.StringLocales  `json:"name_localizations,omitempty"`
+-	Description              string                 `json:"description"`
+-	DescriptionLocalizations discord.StringLocales  `json:"description_localizations,omitempty"`
+-	Options                  discord.CommandOptions `json:"options,omitempty"`
+-	DefaultMemberPermissions *discord.Permissions   `json:"default_member_permissions,string,omitempty"`
+-	NoDMPermission           bool                   `json:"-"`
+-	NoDefaultPermission      bool                   `json:"-"`
+-	Type                     discord.CommandType    `json:"type,omitempty"`
++	IntegrationTypes         []discord.IntegrationType    `json:"integration_types,omitempty"`
++	Contexts                 []discord.InteractionContext `json:"contexts,omitempty"`
++	ID                       discord.CommandID            `json:"id,omitempty"`
++	Name                     string                       `json:"name"`
++	NameLocalizations        discord.StringLocales        `json:"name_localizations,omitempty"`
++	Description              string                       `json:"description"`
++	DescriptionLocalizations discord.StringLocales        `json:"description_localizations,omitempty"`
++	Options                  discord.CommandOptions       `json:"options,omitempty"`
++	DefaultMemberPermissions *discord.Permissions         `json:"default_member_permissions,string,omitempty"`
++	NoDMPermission           bool                         `json:"-"`
++	NoDefaultPermission      bool                         `json:"-"`
++	Type                     discord.CommandType          `json:"type,omitempty"`
+ }
+ 
+ func (c CreateCommandData) MarshalJSON() ([]byte, error) {
+ 	type RawCreateCommandData CreateCommandData
+ 	cmd := struct {
+ 		RawCreateCommandData
+-		DMPermission      bool `json:"dm_permission"`
+-		DefaultPermission bool `json:"default_permission"`
++		DMPermission      *bool `json:"dm_permission,omitempty"`
++		DefaultPermission bool  `json:"default_permission"`
+ 	}{RawCreateCommandData: (RawCreateCommandData)(c)}
+ 
+ 	// Discord defaults default_permission to true, so we need to invert the
+ 	// meaning of the field (>No<DefaultPermission) to match Go's default
+ 	// value, false.
+ 	cmd.DefaultPermission = !c.NoDefaultPermission
+-	cmd.DMPermission = !c.NoDMPermission
++	if len(c.Contexts) == 0 {
++		cmd.DMPermission = new(!c.NoDMPermission)
++	}
+ 
+ 	return json.Marshal(cmd)
+ }
+@@ -55,8 +59,8 @@ func (c *CreateCommandData) UnmarshalJSON(data []byte) error {
+ 	type RawCreateCommandData CreateCommandData
+ 	cmd := struct {
+ 		*RawCreateCommandData
+-		DMPermission      bool `json:"dm_permission"`
+-		DefaultPermission bool `json:"default_permission"`
++		DMPermission      *bool `json:"dm_permission,omitempty"`
++		DefaultPermission bool  `json:"default_permission"`
+ 	}{RawCreateCommandData: (*RawCreateCommandData)(c)}
+ 	if err := json.Unmarshal(data, &cmd); err != nil {
+ 		return err
+@@ -66,7 +70,7 @@ func (c *CreateCommandData) UnmarshalJSON(data []byte) error {
+ 	// meaning of the field (>No<DefaultPermission) to match Go's default
+ 	// value, false.
+ 	c.NoDefaultPermission = !cmd.DefaultPermission
+-	c.NoDMPermission = !cmd.DMPermission
++	c.NoDMPermission = cmd.DMPermission != nil && !*cmd.DMPermission
+ 
+ 	// Discord defaults type to 1 if omitted.
+ 	if c.Type == 0 {
+diff --git a/api/interaction.go b/api/interaction.go
+index d12cab6..96fe810 100644
+--- a/api/interaction.go
++++ b/api/interaction.go
+@@ -195,6 +195,7 @@ func (c *Client) InteractionResponse(
+ }
+ 
+ type EditInteractionResponseData struct {
++	Flags discord.MessageFlags `json:"flags,omitempty"`
+ 	// Content are the new message contents (up to 2000 characters).
+ 	Content option.NullableString `json:"content,omitempty"`
+ 	// Embeds contains embedded rich content.
+diff --git a/api/webhook/webhook.go b/api/webhook/webhook.go
+index ee18431..3df7ce1 100644
+--- a/api/webhook/webhook.go
++++ b/api/webhook/webhook.go
+@@ -236,7 +236,7 @@ func (c *Client) execute(data ExecuteData, wait bool) (*discord.Message, error)
+ 		}
+ 		sum += embed.Length()
+ 		if sum > 6000 {
+-			return nil, &discord.OverboundError{sum, 6000, "sum of all text in embeds"}
++			return nil, &discord.OverboundError{Count: sum, Max: 6000, Thing: "sum of all text in embeds"}
+ 		}
+ 	}
+ 
+@@ -298,7 +298,7 @@ func (c *Client) EditMessage(messageID discord.MessageID, data EditMessageData)
+ 			}
+ 			sum += e.Length()
+ 			if sum > 6000 {
+-				return nil, &discord.OverboundError{sum, 6000, "sum of text in embeds"}
++				return nil, &discord.OverboundError{Count: sum, Max: 6000, Thing: "sum of text in embeds"}
+ 			}
+ 		}
+ 	}
+diff --git a/discord/command.go b/discord/command.go
+index 143e970..af47776 100644
+--- a/discord/command.go
++++ b/discord/command.go
+@@ -23,6 +23,8 @@ const (
+ //
+ // https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-structure
+ type Command struct {
++	IntegrationTypes []IntegrationType    `json:"integration_types,omitempty"`
++	Contexts         []InteractionContext `json:"contexts,omitempty"`
+ 	// ID is the unique id of the command.
+ 	ID CommandID `json:"id"`
+ 	// Type is the intended source of the command.
+@@ -116,15 +118,17 @@ func (c *Command) MarshalJSON() ([]byte, error) {
+ 	type RawCommand Command
+ 	cmd := struct {
+ 		*RawCommand
+-		DMPermission      bool `json:"dm_permission"`
+-		DefaultPermission bool `json:"default_permission"`
++		DMPermission      *bool `json:"dm_permission,omitempty"`
++		DefaultPermission bool  `json:"default_permission"`
+ 	}{RawCommand: (*RawCommand)(c)}
+ 
+ 	// Discord defaults default_permission to true, so we need to invert the
+ 	// meaning of the field (>No<DefaultPermission) to match Go's default
+ 	// value, false.
+ 	cmd.DefaultPermission = !c.NoDefaultPermission
+-	cmd.DMPermission = !c.NoDMPermission
++	if len(c.Contexts) == 0 {
++		cmd.DMPermission = new(!c.NoDMPermission)
++	}
+ 
+ 	return json.Marshal(cmd)
+ }
+@@ -134,8 +138,8 @@ func (c *Command) UnmarshalJSON(data []byte) error {
+ 
+ 	cmd := struct {
+ 		*rawCommand
+-		DMPermission      bool `json:"dm_permission"`
+-		DefaultPermission bool `json:"default_permission"`
++		DMPermission      *bool `json:"dm_permission,omitempty"`
++		DefaultPermission bool  `json:"default_permission"`
+ 	}{
+ 		rawCommand: (*rawCommand)(c),
+ 	}
+@@ -148,7 +152,7 @@ func (c *Command) UnmarshalJSON(data []byte) error {
+ 	// meaning of the field (>No<DefaultPermission) to match Go's default
+ 	// value, false.
+ 	c.NoDefaultPermission = !cmd.DefaultPermission
+-	c.NoDMPermission = !cmd.DMPermission
++	c.NoDMPermission = cmd.DMPermission != nil && !*cmd.DMPermission
+ 
+ 	// Discord defaults type to 1 if omitted.
+ 	if c.Type == 0 {
+diff --git a/discord/component.go b/discord/component.go
+index b6d7d60..69ac0b8 100644
+--- a/discord/component.go
++++ b/discord/component.go
+@@ -1526,7 +1526,7 @@ const (
+ 
+ type SeparatorComponent struct {
+ 	// Whether a visual divider should be displayed in the component. Defaults to `true`
+-	Divider bool `json:"divider,omitempty"`
++	Divider bool `json:"divider"`
+ 	// Size of separator padding—`1` for small padding, `2` for large padding. Defaults to `
+ 	Spacing SeparatorComponentSpacing `json:"spacing,omitempty"`
+ }
+diff --git a/discord/interaction.go b/discord/interaction.go
+index ea60850..8584b13 100644
+--- a/discord/interaction.go
++++ b/discord/interaction.go
+@@ -10,11 +10,30 @@ import (
+ 	"github.com/diamondburned/arikawa/v3/utils/json"
+ )
+ 
++type IntegrationType uint
++
++const (
++	GuildInstall IntegrationType = iota
++	UserInstall
++)
++
++type InteractionContext uint
++
++const (
++	GuildContext InteractionContext = iota
++	BotDMContext
++	PrivateChannelContext
++)
++
+ // InteractionEvent describes the full incoming interaction event. It may be a
+ // gateway event or a webhook event.
+ //
+ // https://discord.com/developers/docs/topics/gateway#interactions
+ type InteractionEvent struct {
++	Context                      *InteractionContext           `json:"context,omitempty"`
++	AuthorizingIntegrationOwners map[IntegrationType]Snowflake `json:"authorizing_integration_owners,omitempty"`
++	AppPermissions               Permissions                   `json:"app_permissions,string,omitempty"`
++
+ 	ID        InteractionID   `json:"id"`
+ 	Data      InteractionData `json:"data"`
+ 	AppID     AppID           `json:"application_id"`
