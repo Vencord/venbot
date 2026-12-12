@@ -9,9 +9,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"venbotgo/internal/bot"
-	"venbotgo/internal/command"
-	"venbotgo/internal/config"
+	"venbotgo/bot"
+	"venbotgo/commands"
+	"venbotgo/config"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	registry := command.New(cfg)
+	registry := commands.New(cfg)
 	if *preview {
 		encoder := json.NewEncoder(os.Stdout)
 		encoder.SetIndent("", "  ")

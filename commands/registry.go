@@ -1,4 +1,4 @@
-package command
+package commands
 
 import (
 	"cmp"
@@ -12,8 +12,8 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
-	"venbotgo/internal/config"
-	"venbotgo/internal/provider"
+	"venbotgo/config"
+	"venbotgo/provider"
 )
 
 type Input struct {

@@ -1,4 +1,4 @@
-package command
+package commands
 
 import (
 	"bytes"
@@ -20,9 +20,9 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
-	"venbotgo/internal/config"
-	"venbotgo/internal/media"
-	"venbotgo/internal/provider"
+	"venbotgo/config"
+	"venbotgo/media"
+	"venbotgo/provider"
 )
 
 func (r *Registry) addAI(cfg config.Config) {

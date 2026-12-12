@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"venbotgo/internal/config"
+	"venbotgo/config"
 )
 
 type Prompt struct {

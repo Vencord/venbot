@@ -14,8 +14,8 @@ import (
 	"github.com/diamondburned/arikawa/v3/session"
 	"github.com/diamondburned/arikawa/v3/utils/httputil"
 
-	"venbotgo/internal/command"
-	"venbotgo/internal/config"
+	"venbotgo/commands"
+	"venbotgo/config"
 )
 
 type bot struct {
@@ -25,14 +25,14 @@ type bot struct {
 	managers guildManagers
 	help     helpMenus
 	client   *api.Client
-	registry *command.Registry
+	registry *commands.Registry
 	cfg      config.Bot
 	work     chan struct{}
 	state    recent
 	sends    [256]sync.Mutex
 }
 
-func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, registerOnly bool) error {
+func Run(ctx context.Context, cfg config.Bot, registry *commands.Registry, registerOnly bool) error {
 	if cfg.Token == "" {
 		return errors.New("set bot.token in the configuration or provide VENBOTGO_TOKEN")
 	}
@@ -193,7 +193,7 @@ func noMentions() *api.AllowedMentions {
 	return &api.AllowedMentions{Parse: []api.AllowedMentionType{}}
 }
 
-func (b *bot) run(ctx context.Context, c *command.Command, in command.Input) (out api.SendMessageData) {
+func (b *bot) run(ctx context.Context, c *commands.Command, in commands.Input) (out api.SendMessageData) {
 	defer func() {
 		if recover() != nil {
 			log.Printf("command %s failed", c.Name)
@@ -251,7 +251,7 @@ func newRecent() recent {
 
 const slowDown = "Slow down! 🐌"
 
-func (b *bot) admit(c *command.Command, user discord.UserID, guild discord.GuildID, member *discord.Member) string {
+func (b *bot) admit(c *commands.Command, user discord.UserID, guild discord.GuildID, member *discord.Member) string {
 	if c.OwnerOnly && user != b.ownerID || !c.Allows(user) {
 		return "You don't have access to this command."
 	}
@@ -304,7 +304,7 @@ func (b *bot) admit(c *command.Command, user discord.UserID, guild discord.Guild
 	}
 }
 
-func (b *bot) loadChannels(ctx context.Context, in *command.Input) {
+func (b *bot) loadChannels(ctx context.Context, in *commands.Input) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 

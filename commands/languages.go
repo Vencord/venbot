@@ -1,4 +1,4 @@
-package command
+package commands
 
 type language struct {
 	code string

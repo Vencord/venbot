@@ -11,6 +11,8 @@ import (
 	"golang.org/x/image/font/gofont/gomedium"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
+
+	"venbotgo/assets"
 )
 
 type ChannelLabel struct {
@@ -20,7 +22,7 @@ type ChannelLabel struct {
 }
 
 var notSupportTemplate = sync.OnceValues(func() (image.Image, error) {
-	data, err := templates.ReadFile("templates/notsupport.png")
+	data, err := assets.Files.ReadFile("templates/notsupport.png")
 	if err != nil {
 		return nil, err
 	}

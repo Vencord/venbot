@@ -3,7 +3,6 @@ package media
 import (
 	"bytes"
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,10 +14,9 @@ import (
 
 	"github.com/soniakeys/quant/median"
 	"golang.org/x/image/draw"
-)
 
-//go:embed templates
-var templates embed.FS
+	"venbotgo/assets"
+)
 
 type template struct {
 	Width, Height  int
@@ -41,7 +39,7 @@ var talking = sync.OnceValues(func() (*template, error) {
 
 func loadTemplate(name string) (*template, error) {
 	dir := "templates/" + name + "/"
-	data, err := templates.ReadFile(dir + "config.json")
+	data, err := assets.Files.ReadFile(dir + "config.json")
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +50,7 @@ func loadTemplate(name string) (*template, error) {
 	}
 
 	for i := range t.Frames {
-		file, err := templates.Open(fmt.Sprintf("%sframe-%d.png", dir, i))
+		file, err := assets.Files.Open(fmt.Sprintf("%sframe-%d.png", dir, i))
 		if err != nil {
 			return nil, err
 		}

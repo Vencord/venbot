@@ -7,7 +7,7 @@ SOURCE_URL := $(shell git config --get remote.origin.url | sed -En \
 .PHONY: build run
 
 build:
-	go build -ldflags "-X venbotgo/internal/command.sourceURL=$(SOURCE_URL)" -o venbotgo .
+	go build -ldflags "-X venbotgo/commands.sourceURL=$(SOURCE_URL)" -o venbotgo .
 
 run: build
 	./venbotgo

@@ -16,7 +16,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/httputil"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
-	"venbotgo/internal/command"
+	"venbotgo/commands"
 )
 
 type reply struct {
@@ -117,7 +117,7 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		<-b.work
 	}()
 
-	in := command.Input{
+	in := commands.Input{
 		Alias:       alias,
 		Prefix:      prefix,
 		Values:      c.PrefixValues(raw),

@@ -8,7 +8,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
-	"venbotgo/internal/command"
+	"venbotgo/commands"
 )
 
 func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
@@ -225,8 +225,8 @@ func forcedPrivate(e *discord.InteractionEvent) bool {
 	return !e.AppPermissions.Has(discord.PermissionSendMessages)
 }
 
-func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteraction) command.Input {
-	in := command.Input{
+func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteraction) commands.Input {
+	in := commands.Input{
 		Alias:     data.Name,
 		Sender:    discord.GuildUser{User: *e.Sender(), Member: e.Member},
 		GuildID:   e.GuildID,

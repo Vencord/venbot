@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"venbotgo/internal/config"
+	"venbotgo/config"
 )
 
 type webTools struct {

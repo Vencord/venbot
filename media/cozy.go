@@ -1,7 +1,6 @@
 package media
 
 import (
-	_ "embed"
 	"errors"
 	"fmt"
 	"image"
@@ -10,10 +9,9 @@ import (
 
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
-)
 
-//go:embed bcc.svg
-var cozySVG string
+	"venbotgo/assets"
+)
 
 func Cozy(value string) ([]byte, error) {
 	value = strings.ToLower(value)
@@ -28,7 +26,7 @@ func Cozy(value string) ([]byte, error) {
 
 	red, green, blue, _ := tint.RGBA()
 	hex := fmt.Sprintf("#%02x%02x%02x", red>>8, green>>8, blue>>8)
-	svg := strings.ReplaceAll(cozySVG, "#1a2b3c", hex)
+	svg := strings.ReplaceAll(assets.CozySVG, "#1a2b3c", hex)
 
 	icon, err := oksvg.ReadIconStream(strings.NewReader(svg))
 	if err != nil {

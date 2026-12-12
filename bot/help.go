@@ -11,7 +11,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
-	"venbotgo/internal/command"
+	"venbotgo/commands"
 )
 
 type helpMenus struct {
@@ -27,7 +27,7 @@ type helpMenu struct {
 	timer      *time.Timer
 }
 
-func newHelp(c *command.Command, in command.Input) *helpMenu {
+func newHelp(c *commands.Command, in commands.Input) *helpMenu {
 	if c.Name != "help" || in.Values["command"] != "" {
 		return nil
 	}

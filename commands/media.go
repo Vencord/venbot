@@ -1,4 +1,4 @@
-package command
+package commands
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
-	"venbotgo/internal/media"
+	"venbotgo/media"
 )
 
 func (r *Registry) withImages(run Handler) Handler {

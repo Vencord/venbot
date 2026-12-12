@@ -13,7 +13,7 @@ git -C third_party/arikawa apply ../../arikawa.patch
 make build
 ```
 
-`make build` converts the Git `origin` URL to an HTTPS repository link and sets `venbotgo/internal/command.sourceURL` with the Go linker's `-X` flag. The link enables `/source-code` and the Source Code button in `/stats`. A plain `go build` or a missing or unsupported remote leaves the URL empty and hides both.
+`make build` converts the Git `origin` URL to an HTTPS repository link and sets `venbotgo/commands.sourceURL` with the Go linker's `-X` flag. The link enables `/source-code` and the Source Code button in `/stats`. A plain `go build` or a missing or unsupported remote leaves the URL empty and hides both.
 
 The patch adds installation and context fields, permissions, authorizing owners and response edit flags. It preserves false separator dividers, uses indexed multipart fields and fixes two unkeyed literals flagged by Go vet. The fork has its own Git history. Check it separately with `GOWORK=off`.
 

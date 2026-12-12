@@ -1,4 +1,4 @@
-package command
+package commands
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
-	"venbotgo/internal/media"
+	"venbotgo/media"
 )
 
 func (r *Registry) addOCR() {

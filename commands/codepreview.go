@@ -1,4 +1,4 @@
-package command
+package commands
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
-	"venbotgo/internal/provider"
+	"venbotgo/provider"
 )
 
 func (r *Registry) addCodePreview() {

@@ -1,7 +1,6 @@
 package bot
 
 import (
-	"embed"
 	"encoding/base64"
 	"fmt"
 	"strings"
@@ -9,10 +8,9 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/utils/httputil"
-)
 
-//go:embed emojis/*.png
-var icons embed.FS
+	"venbotgo/assets"
+)
 
 func loadEmoji(client *api.Client, app discord.AppID) (map[string]discord.Emoji, error) {
 	endpoint := api.EndpointApplications + app.String() + "/emojis"
@@ -30,7 +28,7 @@ func loadEmoji(client *api.Client, app discord.AppID) (map[string]discord.Emoji,
 		result[emoji.Name] = emoji
 	}
 
-	entries, err := icons.ReadDir("emojis")
+	entries, err := assets.Files.ReadDir("emojis")
 	if err != nil {
 		return nil, fmt.Errorf("list embedded emoji: %w", err)
 	}
@@ -49,7 +47,7 @@ func loadEmoji(client *api.Client, app discord.AppID) (map[string]discord.Emoji,
 
 	fmt.Printf("EmojiManager: (%d emojis to upload)\n", len(missing))
 	for _, name := range missing {
-		image, err := icons.ReadFile("emojis/" + name + ".png")
+		image, err := assets.Files.ReadFile("emojis/" + name + ".png")
 		if err != nil {
 			return nil, fmt.Errorf("read emoji %s: %w", name, err)
 		}
