@@ -241,6 +241,24 @@ index cba27d6..40eb7d1 100644
  	PermissionAllText = 0 |
  		PermissionViewChannel |
  		PermissionSendMessages |
+diff --git a/gateway/events.go b/gateway/events.go
+index c186fae..c936806 100644
+--- a/gateway/events.go
++++ b/gateway/events.go
+@@ -531,9 +531,10 @@ type MessageDeleteBulkEvent struct {
+ //
+ // https://discord.com/developers/docs/topics/gateway#messages
+ type MessageReactionAddEvent struct {
+-	UserID    discord.UserID    `json:"user_id"`
+-	ChannelID discord.ChannelID `json:"channel_id"`
+-	MessageID discord.MessageID `json:"message_id"`
++	MessageAuthorID discord.UserID    `json:"message_author_id,omitempty"`
++	UserID          discord.UserID    `json:"user_id"`
++	ChannelID       discord.ChannelID `json:"channel_id"`
++	MessageID       discord.MessageID `json:"message_id"`
+ 
+ 	Emoji discord.Emoji `json:"emoji,omitzero"`
+ 
 diff --git a/utils/sendpart/sendpart.go b/utils/sendpart/sendpart.go
 index 0f5a6af..e7df86a 100644
 --- a/utils/sendpart/sendpart.go

@@ -363,14 +363,27 @@ func (b *bot) reaction(ctx context.Context, event *gateway.MessageReactionAddEve
 	}
 	b.state.Unlock()
 
-	if !source.IsValid() {
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	err := b.client.WithContext(ctx).DeleteMessage(event.ChannelID, event.MessageID, "")
+	client := b.client.WithContext(ctx)
+	if !source.IsValid() {
+		if event.MessageAuthorID != b.registry.BotUser.ID {
+			return
+		}
+
+		msg, err := client.Message(event.ChannelID, event.MessageID)
+		if err != nil || msg.Author.ID != b.registry.BotUser.ID || msg.ReferencedMessage == nil {
+			return
+		}
+		if msg.ReferencedMessage.Author.ID != event.UserID {
+			return
+		}
+
+		source = msg.ReferencedMessage.ID
+	}
+
+	err := client.DeleteMessage(event.ChannelID, event.MessageID, "")
 	if err == nil || missing(err) {
 		b.help.remove(event.MessageID)
 
