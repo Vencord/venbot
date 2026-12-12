@@ -6,7 +6,7 @@ Compared with [Venbot at `75aafca`](https://github.com/Vencord/venbot/tree/75aaf
 
 All 23 commands support slash and prefix invocation. All 51 original prefix aliases are preserved.
 
-| Area | Commands |
+| Help category | Commands |
 | --- | --- |
 | Info | `help`, `stats`, `source-code`, `discord-status`, `intl` |
 | Games | `coinflip`, `roll`, `howgay` |
@@ -14,7 +14,7 @@ All 23 commands support slash and prefix invocation. All 51 original prefix alia
 | Media | `gif`, `anti`, `blobcatcozy`, `minky` |
 | AI | `qwen`, `gemini` |
 | Support | `notsupport` |
-| Administration | `restart`, `say` |
+| Owner | `restart`, `say` |
 
 - Only the app or team owner can run `restart` and `say`. Restart relies on a service manager and uses the user cache for the restart notice. Sticky messages are not ported.
 - `notsupport` keeps the original template, captions and reply attribution. It uses Go Medium, so lettering and emoji coverage differ. User installs can use channels supplied by the interaction without category data.
