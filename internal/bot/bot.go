@@ -37,14 +37,17 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		return errors.New("set bot.token in the configuration or provide VENBOTGO_TOKEN")
 	}
 
+	prefixes := len(cfg.Prefixes) > 0
+	guildPrefixes := prefixes && cfg.GuildPrefixes
+	messages := prefixes || cfg.AutoCodePreview
+
 	var intents gateway.Intents
 	if !registerOnly {
 		intents = gateway.IntentGuilds
-	}
-
-	if !registerOnly && len(cfg.Prefixes) > 0 {
-		intents |= gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
-		if cfg.GuildPrefixes {
+		if messages {
+			intents |= gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions
+		}
+		if guildPrefixes || cfg.AutoCodePreview {
 			intents |= gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentMessageContent
 		}
 	}
@@ -67,7 +70,7 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		help:     helpMenus{active: make(map[discord.MessageID]*helpMenu)},
 	}
 
-	if !registerOnly && cfg.GuildPrefixes && len(cfg.Prefixes) > 0 {
+	if !registerOnly && guildPrefixes {
 		b.managers.track(s)
 	}
 
@@ -129,17 +132,19 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		b.interaction(ctx, &event.InteractionEvent)
 	})
 
-	if len(cfg.Prefixes) > 0 {
+	if messages {
 		s.AddHandler(func(event *gateway.MessageCreateEvent) {
 			b.message(ctx, &event.Message, event.Member, false)
 		})
 
-		s.AddHandler(func(event *gateway.MessageUpdateEvent) {
-			b.message(ctx, &event.Message, event.Member, true)
-		})
-
 		s.AddHandler(func(event *gateway.MessageReactionAddEvent) {
 			b.reaction(ctx, event)
+		})
+	}
+
+	if prefixes {
+		s.AddHandler(func(event *gateway.MessageUpdateEvent) {
+			b.message(ctx, &event.Message, event.Member, true)
 		})
 	}
 

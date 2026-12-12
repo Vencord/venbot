@@ -60,25 +60,31 @@ func (b *bot) prefix(content string) (prefix, alias, raw string) {
 }
 
 func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord.Member, edited bool) {
-	if msg.Author.Bot || !msg.Author.ID.IsValid() || msg.GuildID.IsValid() && !b.cfg.GuildPrefixes {
+	if msg.Author.Bot || !msg.Author.ID.IsValid() {
 		return
 	}
 	if edited && (!msg.EditedTimestamp.IsValid() || time.Since(msg.EditedTimestamp.Time()) > 5*time.Minute) {
 		return
 	}
 
-	b.state.Lock()
-	if len(b.state.users) < 2000 {
-		b.state.users[msg.Author.Username] = seenUser{
-			id:      msg.Author.ID,
-			expires: time.Now().Add(10 * time.Minute),
+	prefixes := len(b.cfg.Prefixes) > 0 && (!msg.GuildID.IsValid() || b.cfg.GuildPrefixes)
+	if prefixes {
+		b.state.Lock()
+		if len(b.state.users) < 2000 {
+			b.state.users[msg.Author.Username] = seenUser{
+				id:      msg.Author.ID,
+				expires: time.Now().Add(10 * time.Minute),
+			}
 		}
+		b.state.Unlock()
 	}
-	b.state.Unlock()
 
 	prefix, alias, raw := b.prefix(msg.Content)
 	c := b.registry.Names[alias]
-	if c == nil {
+	if !prefixes || c == nil {
+		if b.cfg.AutoCodePreview && !edited {
+			b.autoCodePreview(ctx, msg)
+		}
 		return
 	}
 

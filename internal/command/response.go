@@ -59,7 +59,11 @@ func embedSpaces(n int) string {
 }
 
 func codeblock(s string) string {
-	return "```\n" + strings.ReplaceAll(s, "`", "`\u200b") + "```"
+	return languageBlock(s, "")
+}
+
+func languageBlock(s, language string) string {
+	return "```" + language + "\n" + strings.ReplaceAll(s, "`", "`\u200b") + "```"
 }
 
 func length(s string) int {

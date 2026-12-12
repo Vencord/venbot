@@ -42,6 +42,15 @@ func (c *Client) request(req *http.Request, limit int64) ([]byte, error) {
 }
 
 func (c *Client) exchange(req *http.Request, limit int64) ([]byte, http.Header, error) {
+	data, resp, err := c.fetch(c.http, req, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return data, resp.Header, nil
+}
+
+func (c *Client) fetch(client *http.Client, req *http.Request, limit int64) ([]byte, *http.Response, error) {
 	select {
 	case c.slots <- struct{}{}:
 		defer func() {
@@ -51,7 +60,7 @@ func (c *Client) exchange(req *http.Request, limit int64) ([]byte, http.Header, 
 		return nil, nil, req.Context().Err()
 	}
 
-	resp, err := c.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -69,7 +78,7 @@ func (c *Client) exchange(req *http.Request, limit int64) ([]byte, http.Header, 
 		return nil, nil, ErrTooLarge
 	}
 
-	return data, resp.Header, err
+	return data, resp, err
 }
 
 func (c *Client) Download(ctx context.Context, url string, limit int64) ([]byte, error) {

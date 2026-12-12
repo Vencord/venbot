@@ -4,6 +4,7 @@ support_channel_id = 0
 token = ""
 prefixes = ["vg!"]
 guild_prefixes = false
+auto_code_preview = false
 ocr = true
 
 [qwen]

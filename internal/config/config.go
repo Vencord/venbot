@@ -48,6 +48,7 @@ type Bot struct {
 	Token            string            `toml:"token" json:"-"`
 	Prefixes         []string          `toml:"prefixes"`
 	GuildPrefixes    bool              `toml:"guild_prefixes"`
+	AutoCodePreview  bool              `toml:"auto_code_preview"`
 	OCR              bool              `toml:"ocr"`
 }
 

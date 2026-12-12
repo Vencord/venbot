@@ -134,6 +134,7 @@ func New(cfg config.Config) *Registry {
 	r.addGames()
 	r.addLookups()
 	r.addUtilities(cfg)
+	r.addCodePreview()
 	r.addMedia()
 	r.addNotSupport(cfg.Bot.SupportChannelID)
 	r.addAI(cfg)
