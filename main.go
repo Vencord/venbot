@@ -10,7 +10,6 @@ import (
 	"syscall"
 
 	"venbotgo/bot"
-	"venbotgo/commands"
 	"venbotgo/config"
 )
 
@@ -25,7 +24,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	registry := commands.New(cfg)
+	registry := newRegistry(cfg)
 	if *preview {
 		encoder := json.NewEncoder(os.Stdout)
 		encoder.SetIndent("", "  ")

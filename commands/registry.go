@@ -10,7 +10,6 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
-	"venbotgo/config"
 	"venbotgo/provider"
 	"venbotgo/utils"
 )
@@ -57,16 +56,16 @@ type Command struct {
 
 type Registry struct {
 	BotUser      discord.User
-	translateIDs map[discord.GuildID]discord.CommandID
+	TranslateIDs map[discord.GuildID]discord.CommandID
 	images       chan struct{}
 	Emoji        map[string]discord.Emoji
-	provider     *provider.Client
+	Provider     *provider.Client
 	Commands     []*Command
 	Names        map[string]*Command
 	Menus        map[string]*Command
-	prefixes     []string
-	categories   []string
-	started      time.Time
+	Prefixes     []string
+	Categories   []string
+	Started      time.Time
 }
 
 func (in Input) Invocation() string {
@@ -77,7 +76,7 @@ func (in Input) Invocation() string {
 	return in.Prefix + in.Alias
 }
 
-func (in Input) missingInput(fallback string) api.SendMessageData {
+func (in Input) MissingInput(fallback string) api.SendMessageData {
 	if in.React == nil {
 		return utils.Text(fallback)
 	}
@@ -111,62 +110,32 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 	return values
 }
 
-func New(cfg config.Config) *Registry {
-	r := &Registry{
-		translateIDs: make(map[discord.GuildID]discord.CommandID),
+func New(prefixes []string) *Registry {
+	return &Registry{
+		TranslateIDs: make(map[discord.GuildID]discord.CommandID),
 		images:       make(chan struct{}, 2),
-		provider:     provider.New(),
+		Provider:     provider.New(),
 		Names:        make(map[string]*Command),
 		Menus:        make(map[string]*Command),
-		prefixes:     cfg.Bot.Prefixes,
-		started:      time.Now(),
+		Prefixes:     prefixes,
+		Started:      time.Now(),
 	}
+}
 
-	r.addRestart()
-	r.addSay()
-
-	r.addCoinflip()
-	r.addRoll()
-
-	r.addDiscordStatus()
-	r.addHelp()
-	r.addIntl()
-	r.addSource()
-	r.addStats()
-
-	r.addAnti()
-	r.addBlobcatCozy()
-	r.addChars()
-	r.addCodePreview()
-	r.addEmojiKitchen()
-	r.addGemini(cfg)
-	r.addGIF()
-	r.addHowGay()
-	r.addMinky()
-	r.addQwen(cfg)
-	r.addTranslate()
-	r.addWolfram(cfg)
-
-	r.addNotSupport(cfg.Bot.SupportChannelID)
-
-	if cfg.Bot.OCR {
-		r.addOCR()
-	}
-
+func (r *Registry) SortByCategory() {
 	slices.SortFunc(r.Commands, func(a, b *Command) int {
 		return cmp.Or(cmp.Compare(a.Category, b.Category), cmp.Compare(a.Name, b.Name))
 	})
 
-	for _, c := range r.Commands {
-		if !slices.Contains(r.categories, c.Category) {
-			r.categories = append(r.categories, c.Category)
+	r.Categories = r.Categories[:0]
+	for i, c := range r.Commands {
+		if i == 0 || r.Commands[i-1].Category != c.Category {
+			r.Categories = append(r.Categories, c.Category)
 		}
 	}
-
-	return r
 }
 
-func (r *Registry) add(c Command) {
+func (r *Registry) Add(c Command) {
 	if c.Cooldown == 0 {
 		c.Cooldown = 10 * time.Second
 	}
@@ -185,10 +154,10 @@ func (r *Registry) add(c Command) {
 	}
 }
 
-func (r *Registry) restricted(users []discord.UserID, c Command) {
+func (r *Registry) AddRestricted(users []discord.UserID, c Command) {
 	if len(users) > 0 {
 		c.Users = users
-		r.add(c)
+		r.Add(c)
 	}
 }
 
@@ -236,13 +205,13 @@ func (r *Registry) Registration() []api.CreateCommandData {
 func (r *Registry) RecordCommands(guild discord.GuildID, commands []discord.Command) {
 	for _, cmd := range commands {
 		if cmd.Name == "translate" {
-			r.translateIDs[guild] = cmd.ID
+			r.TranslateIDs[guild] = cmd.ID
 			return
 		}
 	}
 }
 
-func stringOption(name, description string, required bool) *discord.StringOption {
+func StringOption(name, description string, required bool) *discord.StringOption {
 	return &discord.StringOption{
 		OptionName:  name,
 		Description: description,
@@ -250,7 +219,7 @@ func stringOption(name, description string, required bool) *discord.StringOption
 	}
 }
 
-func userOption(required bool) *discord.UserOption {
+func UserOption(required bool) *discord.UserOption {
 	return &discord.UserOption{
 		OptionName:  "user",
 		Description: "Whose avatar or profile to use",

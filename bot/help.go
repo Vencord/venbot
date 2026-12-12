@@ -12,6 +12,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
 	"venbotgo/commands"
+	"venbotgo/commands/info"
 	"venbotgo/utils"
 )
 
@@ -90,7 +91,7 @@ func (b *bot) watchHelp(msg *discord.Message, menu *helpMenu, token string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		out := b.registry.HelpPage(menu.guild, menu.invocation, menu.page, true)
+		out := info.HelpPage(b.registry, menu.guild, menu.invocation, menu.page, true)
 		client := b.client.WithContext(ctx)
 		if token != "" {
 			client.EditInteractionResponse(b.appID, token, api.EditInteractionResponseData{
@@ -128,7 +129,7 @@ func (b *bot) navigate(
 		return "This button is not for you! 💢"
 	}
 
-	total := b.registry.HelpPages()
+	total := len(b.registry.Categories)
 	page := menu.page
 	switch data := e.Data.(type) {
 	case *discord.ButtonInteraction:
@@ -172,7 +173,7 @@ func (b *bot) navigate(
 		}
 	}
 
-	out := b.registry.HelpPage(menu.guild, menu.invocation, page, false)
+	out := info.HelpPage(b.registry, menu.guild, menu.invocation, page, false)
 	updated := respond(api.UpdateMessage, &api.InteractionResponseData{
 		Components:      &out.Components,
 		Flags:           out.Flags,

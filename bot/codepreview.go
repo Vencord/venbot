@@ -8,6 +8,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
+	"venbotgo/commands/utilities"
 	"venbotgo/utils"
 )
 
@@ -27,7 +28,7 @@ func (b *bot) autoCodePreview(ctx context.Context, msg *discord.Message) {
 		return
 	}
 
-	content, err := b.registry.CodePreview(ctx, msg.Content)
+	content, err := utilities.CodePreview(ctx, b.registry.Provider, msg.Content)
 	if err != nil || content == "" {
 		return
 	}
