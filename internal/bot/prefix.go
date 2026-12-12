@@ -184,7 +184,10 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		return
 	}
 
-	b.writeReply(ctx, target, source, out, newHelp(c, in))
+	sent := b.writeReply(ctx, target, source, out, newHelp(c, in))
+	if c.Name == "restart" && sent != nil {
+		b.restart(sent)
+	}
 }
 
 func (b *bot) writeReply(
@@ -295,7 +298,9 @@ func missing(err error) bool {
 }
 
 func sendReply(client *api.Client, msg *discord.Message, previous reply, out api.SendMessageData) (*discord.Message, error) {
-	out.AllowedMentions = noMentions()
+	if out.AllowedMentions == nil {
+		out.AllowedMentions = noMentions()
+	}
 
 	rewind := func() {
 		for _, file := range out.Files {
@@ -335,7 +340,9 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 		}
 	}
 
-	out.Reference = &discord.MessageReference{MessageID: msg.ID}
+	if out.Reference == nil {
+		out.Reference = &discord.MessageReference{MessageID: msg.ID}
+	}
 	sent, err := client.SendMessageComplex(msg.ChannelID, out)
 	if missing(err) {
 		rewind()

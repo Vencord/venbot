@@ -19,6 +19,7 @@ import (
 )
 
 type bot struct {
+	stop     context.CancelFunc
 	appID    discord.AppID
 	ownerID  discord.UserID
 	managers guildManagers
@@ -48,12 +49,16 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		}
 	}
 
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+
 	setup, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 
 	s := session.NewWithIntents("Bot "+cfg.Token, intents)
 
 	b := &bot{
+		stop:     stop,
 		client:   s.Client,
 		cfg:      cfg,
 		registry: registry,
@@ -117,6 +122,7 @@ func Run(ctx context.Context, cfg config.Bot, registry *command.Registry, regist
 		return errors.New("missing application owner ID")
 	}
 
+	b.finishRestart(client)
 	cancel()
 
 	s.AddHandler(func(event *gateway.InteractionCreateEvent) {
@@ -241,7 +247,7 @@ func newRecent() recent {
 const slowDown = "Slow down! 🐌"
 
 func (b *bot) admit(c *command.Command, user discord.UserID, guild discord.GuildID, member *discord.Member) string {
-	if !c.Allows(user) {
+	if c.OwnerOnly && user != b.ownerID || !c.Allows(user) {
 		return "You don't have access to this command."
 	}
 

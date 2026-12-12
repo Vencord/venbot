@@ -42,6 +42,7 @@ type Command struct {
 	Options     discord.CommandOptions
 	Menu        string
 	MenuType    discord.CommandType
+	OwnerOnly   bool
 	Private     bool
 	Raw         bool
 	Cooldown    time.Duration
@@ -125,6 +126,7 @@ func New(cfg config.Config) *Registry {
 		started:      time.Now(),
 	}
 
+	r.addOwnerCommands()
 	r.addInfo()
 	r.addGames()
 	r.addLookups()
@@ -177,6 +179,10 @@ func (r *Registry) GuildRegistration() []api.CreateCommandData {
 			Type:        discord.ChatInputCommand,
 			Options:     c.Options,
 		}
+		if c.OwnerOnly {
+			data.DefaultMemberPermissions = new(discord.Permissions)
+		}
+
 		commands = append(commands, data)
 
 		if c.Menu != "" {

@@ -30,11 +30,7 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 	}
 
 	reject := func(message string) {
-		respond(api.MessageInteractionWithSource, &api.InteractionResponseData{
-			Content:         option.NewNullableString(message),
-			Flags:           discord.EphemeralMessage,
-			AllowedMentions: noMentions(),
-		})
+		respond(api.MessageInteractionWithSource, privateResponse(message))
 	}
 
 	switch data := e.Data.(type) {
@@ -95,6 +91,12 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 			flags = discord.EphemeralMessage
 		}
 
+		if c.Name == "say" {
+			out := b.run(ack, c, in)
+			respond(api.MessageInteractionWithSource, b.sayResponse(ack, e, out, flags))
+			return
+		}
+
 		if !respond(api.DeferredMessageInteractionWithSource, &api.InteractionResponseData{Flags: flags}) {
 			return
 		}
@@ -117,9 +119,54 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 			return
 		}
 
+		if c.Name == "restart" {
+			b.restart(sent)
+		}
+
 		if menu := newHelp(c, in); menu != nil {
 			b.watchHelp(sent, menu, e.Token)
 		}
+	}
+}
+
+func privateResponse(content string) *api.InteractionResponseData {
+	return &api.InteractionResponseData{
+		Content:         option.NewNullableString(content),
+		Flags:           discord.EphemeralMessage,
+		AllowedMentions: noMentions(),
+	}
+}
+
+func (b *bot) sayResponse(
+	ctx context.Context,
+	e *discord.InteractionEvent,
+	out api.SendMessageData,
+	flags discord.MessageFlags,
+) *api.InteractionResponseData {
+	if out.AllowedMentions == nil {
+		return privateResponse(out.Content)
+	}
+
+	_, guildInstall := e.AuthorizingIntegrationOwners[discord.GuildInstall]
+	if guildInstall || e.Context == nil || *e.Context == discord.BotDMContext {
+		send, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+		defer cancel()
+
+		_, err := b.client.WithContext(send).SendMessageComplex(e.ChannelID, out)
+		if err == nil {
+			return privateResponse("done")
+		}
+
+		// A timeout can mean the message was sent but the response was lost.
+		if send.Err() != nil {
+			return privateResponse("Couldn't confirm delivery. Check the channel before trying again.")
+		}
+	}
+
+	return &api.InteractionResponseData{
+		Content:         option.NewNullableString(out.Content),
+		AllowedMentions: out.AllowedMentions,
+		Flags:           flags,
 	}
 }
 

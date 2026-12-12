@@ -68,7 +68,9 @@ func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {
 		}
 	}
 
-	if cmd.Users != nil {
+	if cmd.OwnerOnly {
+		items = append(items, largeSeparator(true), display("Only available to the bot owner."))
+	} else if cmd.Users != nil {
 		items = append(items, largeSeparator(true), display("Only available to approved users."))
 	}
 
