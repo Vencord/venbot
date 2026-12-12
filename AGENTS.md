@@ -1,5 +1,10 @@
 # VenbotGo rules
 
+## Porting
+
+- Read [PORT.md](PORT.md) before making changes. Update it whenever coverage or behavior differs from what's documented.
+- Aim for 1:1 parity with `~/Coding/venbot` wherever possible. If you think the original behavior is a bug or a bad idea, flag it to the user, explain why and avoid copying it.
+
 ## Project layout
 
 - Keep application packages at the project root. Put embedded images, emoji and templates in `assets/`.
@@ -20,6 +25,11 @@
 - Keep `~/Coding/venbot` read-only. Keep Arikawa changes in the local fork and update `arikawa.patch`.
 - Ask before adding unapproved dependencies or tools. Only write unit tests when requested.
 - Verify offline. Never start the bot, register commands, use live credentials or deploy during checks.
+- When adding new config options, also update the `config.toml` without accessing or printing credentials
+
+## UX
+
+- Slash commands should use ephemeral responses for things only relevant to the invoker, like errors or status updates
 
 ## Verification
 
@@ -28,6 +38,6 @@
 
 ## Git
 
-- Leave small changes uncommitted. For large changes, make focused commits. Never push.
+- Make focused commits per feature. Never push.
 - Use concise subjects without Conventional Commit prefixes and add an `Assisted-by: <exact model name>` trailer.
 - Commit with `--no-gpg-sign`, then rebase to sign all new commits together after verification.

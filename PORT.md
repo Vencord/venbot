@@ -4,7 +4,7 @@ Compared with [Venbot at `75aafca`](https://github.com/Vencord/venbot/tree/75aaf
 
 ## Ported
 
-All 23 commands support slash and prefix invocation. All 51 original prefix aliases are preserved.
+All 23 commands support slash and prefix invocation when enabled. All 51 original prefix aliases are preserved.
 
 | Help category | Commands |
 | --- | --- |
@@ -20,10 +20,18 @@ All 23 commands support slash and prefix invocation. All 51 original prefix alia
 - `notsupport` keeps the original template, captions and reply attribution. It uses Go Medium, so lettering and emoji coverage differ. User installs can use channels supplied by the interaction without category data.
 - [Git line previews](README.md#code-previews) run on demand or automatically when enabled. Filenames link to the original files or selected lines. The manual command also sends whole files as attachments for links without line numbers. Automatic previews skip those links and recognized prefix commands. Ranges starting past the end of the file are ignored.
 
-- Kept the **Translate to English** and **OCR** message actions. Added **Inspect characters** on messages and **Anti** on users.
-- Kept prefix reply edits, reaction deletion, cooldowns, all three GIF templates and the cozy SVG.
-- AI commands keep quotes, attachments and search. They use generic prompts and [per-command allowlists](README.md#providers-and-privacy).
-- OCR runs on demand. Translation defaults to English in every channel. Help and stats describe the Go bot.
+- Startup syncs the original utility emoji, registers commands in the configured home guild and then globally, and prints the bot identity, guild count and invite link.
+- Help uses the invoking prefix and alias, the original paginator icons and a five-minute timeout.
+- Prefix replies support edits and reaction deletion. Aliases, slash commands and menus share cooldowns. The app or team owner and members with Manage Messages bypass them.
+- Media keeps all three GIF templates, reverse playback, animated avatars and the cozy SVG. AI keeps quotes, attachments, search, Qwen progress edits and Gemini model fallback.
+
+## Differences
+
+- Global commands support both user and guild installs. The home guild is optional (`home_guild_id = 0`).
+- Kept **Translate to English** and **OCR** on messages. Added **Inspect characters** on messages and **Anti** on users.
+- Translation defaults to English in every channel. OCR runs on demand with local Tesseract. OCR results and image rendering can vary with the native libraries.
+- AI uses generic prompts. AI and Wolfram use [per-command user allowlists](README.md#providers-and-privacy) so access works outside the original server.
+- Stats show the Go runtime and local user cache. Source links and `source-code` require a [build with a repository URL](README.md#build).
 
 ## Not ported
 
