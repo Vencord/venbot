@@ -117,8 +117,14 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 		Values:      c.PrefixValues(raw),
 		Sender:      discord.GuildUser{User: msg.Author, Member: member},
 		GuildID:     msg.GuildID,
+		ChannelID:   msg.ChannelID,
 		Quote:       msg.ReferencedMessage,
 		Attachments: msg.Attachments,
+	}
+
+	if c.Name == "notsupport" && in.GuildID.IsValid() {
+		in.Channels = make(map[discord.ChannelID]discord.Channel)
+		b.loadChannels(ctx, &in)
 	}
 
 	if in.Quote == nil && msg.Reference != nil && msg.Reference.Type == discord.MessageReferenceTypeDefault {
@@ -187,6 +193,13 @@ func (b *bot) message(ctx context.Context, msg *discord.Message, member *discord
 	sent := b.writeReply(ctx, target, source, out, newHelp(c, in))
 	if c.Name == "restart" && sent != nil {
 		b.restart(sent)
+	}
+
+	if c.Name == "notsupport" && out.Reference != nil && sent != nil && len(sent.Attachments) > 0 {
+		cleanup, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+
+		b.client.WithContext(cleanup).DeleteMessage(msg.ChannelID, msg.ID, "")
 	}
 }
 

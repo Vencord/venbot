@@ -43,11 +43,12 @@ type Config struct {
 }
 
 type Bot struct {
-	HomeGuildID   discord.GuildID `toml:"home_guild_id"`
-	Token         string          `toml:"token" json:"-"`
-	Prefixes      []string        `toml:"prefixes"`
-	GuildPrefixes bool            `toml:"guild_prefixes"`
-	OCR           bool            `toml:"ocr"`
+	HomeGuildID      discord.GuildID   `toml:"home_guild_id"`
+	SupportChannelID discord.ChannelID `toml:"support_channel_id"`
+	Token            string            `toml:"token" json:"-"`
+	Prefixes         []string          `toml:"prefixes"`
+	GuildPrefixes    bool              `toml:"guild_prefixes"`
+	OCR              bool              `toml:"ocr"`
 }
 
 func Load(path string) (Config, error) {

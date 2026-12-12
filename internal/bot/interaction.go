@@ -105,6 +105,20 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 		ctx, stop := context.WithDeadline(ctx, deadline)
 		defer stop()
 
+		if c.Name == "notsupport" {
+			in.Channels = data.Resolved.Channels
+			if in.Channels == nil {
+				in.Channels = make(map[discord.ChannelID]discord.Channel)
+			}
+			if e.Channel != nil {
+				in.Channels[e.ChannelID] = *e.Channel
+			}
+
+			if _, installed := e.AuthorizingIntegrationOwners[discord.GuildInstall]; installed {
+				b.loadChannels(ctx, &in)
+			}
+		}
+
 		in.Progress = func(note string) {
 			b.editInteraction(ctx, e, api.SendMessageData{Content: note})
 		}
@@ -213,10 +227,11 @@ func forcedPrivate(e *discord.InteractionEvent) bool {
 
 func interactionInput(e *discord.InteractionEvent, data *discord.CommandInteraction) command.Input {
 	in := command.Input{
-		Alias:   data.Name,
-		Sender:  discord.GuildUser{User: *e.Sender(), Member: e.Member},
-		GuildID: e.GuildID,
-		Values:  make(map[string]string),
+		Alias:     data.Name,
+		Sender:    discord.GuildUser{User: *e.Sender(), Member: e.Member},
+		GuildID:   e.GuildID,
+		ChannelID: e.ChannelID,
+		Values:    make(map[string]string),
 	}
 
 	userID := data.TargetUserID()

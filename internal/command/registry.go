@@ -25,6 +25,8 @@ type Input struct {
 	Values      map[string]string
 	Sender      discord.GuildUser
 	GuildID     discord.GuildID
+	ChannelID   discord.ChannelID
+	Channels    map[discord.ChannelID]discord.Channel
 	Target      *discord.GuildUser
 	Quote       *discord.Message
 	Attachments []discord.Attachment
@@ -42,6 +44,7 @@ type Command struct {
 	Options     discord.CommandOptions
 	Menu        string
 	MenuType    discord.CommandType
+	GuildOnly   bool
 	OwnerOnly   bool
 	Private     bool
 	Raw         bool
@@ -132,6 +135,7 @@ func New(cfg config.Config) *Registry {
 	r.addLookups()
 	r.addUtilities(cfg)
 	r.addMedia()
+	r.addNotSupport(cfg.Bot.SupportChannelID)
 	r.addAI(cfg)
 
 	if cfg.Bot.OCR {
@@ -201,10 +205,10 @@ func (r *Registry) Registration() []api.CreateCommandData {
 	commands := r.GuildRegistration()
 	for i := range commands {
 		commands[i].IntegrationTypes = []discord.IntegrationType{discord.GuildInstall, discord.UserInstall}
-		commands[i].Contexts = []discord.InteractionContext{
-			discord.GuildContext,
-			discord.BotDMContext,
-			discord.PrivateChannelContext,
+		commands[i].Contexts = []discord.InteractionContext{discord.GuildContext}
+		c := r.Names[commands[i].Name]
+		if c == nil || !c.GuildOnly {
+			commands[i].Contexts = append(commands[i].Contexts, discord.BotDMContext, discord.PrivateChannelContext)
 		}
 	}
 

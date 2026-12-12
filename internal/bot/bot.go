@@ -298,3 +298,25 @@ func (b *bot) admit(c *command.Command, user discord.UserID, guild discord.Guild
 		return "I'm busy. Try again shortly."
 	}
 }
+
+func (b *bot) loadChannels(ctx context.Context, in *command.Input) {
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+
+	client := b.client.WithContext(ctx)
+	channels, err := client.Channels(in.GuildID)
+	if err != nil {
+		return
+	}
+
+	for _, channel := range channels {
+		in.Channels[channel.ID] = channel
+	}
+
+	// The guild channels endpoint omits threads.
+	if _, ok := in.Channels[in.ChannelID]; !ok {
+		if thread, err := client.Channel(in.ChannelID); err == nil {
+			in.Channels[thread.ID] = *thread
+		}
+	}
+}

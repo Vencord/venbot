@@ -1,5 +1,6 @@
 [bot]
 home_guild_id = 0
+support_channel_id = 0
 token = ""
 prefixes = ["vg!"]
 guild_prefixes = false
