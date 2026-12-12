@@ -26,7 +26,7 @@ func (b *bot) autoCodePreview(ctx context.Context, msg *discord.Message) {
 	}
 
 	content, err := b.registry.CodePreview(ctx, msg.Content)
-	if err != nil {
+	if err != nil || content == "" {
 		return
 	}
 

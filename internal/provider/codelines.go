@@ -16,12 +16,15 @@ import (
 )
 
 type CodeSnippet struct {
-	Path    string
-	Content string
-	Spoiler bool
+	SourceURL string
+	Path      string
+	Content   string
+	WholeFile []byte
+	Spoiler   bool
 }
 
 type lineLink struct {
+	source  string
 	raw     string
 	path    string
 	start   uint64
@@ -30,7 +33,7 @@ type lineLink struct {
 }
 
 var (
-	lineURL       = regexp.MustCompile(`(?i)https?://[^\s<>|#]+#L(\d+)(?:-L?(\d+))?`)
+	lineURL       = regexp.MustCompile(`(?i)https?://[^\s<>|#]+(?:#L(\d+)(?:-L?(\d+))?)?`)
 	githubFile    = regexp.MustCompile(`^(/[^/]+/[^/]+)/blob/([^/]+)/(.+)$`)
 	gitlabFile    = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+/-)/blob/([^/]+)/(.+)$`)
 	giteaFile     = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+)/src/((?:branch|tag|commit)/[^/]+)/(.+)$`)
@@ -56,7 +59,7 @@ func rawFile(u *url.URL) (raw, path string) {
 
 	repo, ref, file := match[1], match[2], match[3]
 	path, err := url.PathUnescape(file)
-	if err != nil || !utf8.ValidString(path) {
+	if err != nil || !utf8.ValidString(path) || strings.ContainsAny(path, "\r\n\x00") {
 		return "", ""
 	}
 
@@ -95,7 +98,7 @@ func inSpoiler(input string, pos int) bool {
 	return false
 }
 
-func findLineLinks(input string) []lineLink {
+func findLineLinks(input string, allowFiles bool) []lineLink {
 	var links []lineLink
 	seen := make(map[string]bool)
 	for _, match := range lineURL.FindAllStringSubmatchIndex(input, -1) {
@@ -104,22 +107,29 @@ func findLineLinks(input string) []lineLink {
 			continue
 		}
 
-		start, err := strconv.ParseUint(input[match[2]:match[3]], 10, 53)
-		if err != nil || start < 1 {
-			continue
-		}
-
-		end := start
-		if match[4] >= 0 {
-			end, err = strconv.ParseUint(input[match[4]:match[5]], 10, 53)
-			if err != nil || end < start {
-				continue
-			}
-		}
-
 		u, err := url.Parse(input[pos:match[1]])
 		if err != nil || u.Hostname() == "" || u.User != nil {
 			continue
+		}
+
+		var start, end uint64
+		if match[2] < 0 {
+			if !allowFiles || strings.HasPrefix(input[match[1]:], "#") {
+				continue
+			}
+		} else {
+			start, err = strconv.ParseUint(input[match[2]:match[3]], 10, 53)
+			if err != nil || start < 1 {
+				continue
+			}
+
+			end = start
+			if match[4] >= 0 {
+				end, err = strconv.ParseUint(input[match[4]:match[5]], 10, 53)
+				if err != nil || end < start {
+					continue
+				}
+			}
 		}
 
 		raw, path := rawFile(u)
@@ -134,6 +144,7 @@ func findLineLinks(input string) []lineLink {
 
 		seen[key] = true
 		links = append(links, lineLink{
+			source:  u.String(),
 			raw:     raw,
 			path:    path,
 			start:   start,
@@ -165,6 +176,16 @@ func (c *Client) resolveLineLink(ctx context.Context, link lineLink) CodeSnippet
 		return CodeSnippet{}
 	}
 
+	result := CodeSnippet{
+		SourceURL: link.source,
+		Path:      link.path,
+		Spoiler:   link.spoiler,
+	}
+	if link.start == 0 {
+		result.WholeFile = data
+		return result
+	}
+
 	var content strings.Builder
 	var number uint64
 	for line := range bytes.Lines(data) {
@@ -184,15 +205,12 @@ func (c *Client) resolveLineLink(ctx context.Context, link lineLink) CodeSnippet
 	}
 
 	text := strings.ReplaceAll(content.String(), "\r\n", "\n")
-	return CodeSnippet{
-		Path:    link.path,
-		Content: strings.TrimSuffix(text, "\n"),
-		Spoiler: link.spoiler,
-	}
+	result.Content = strings.TrimSuffix(text, "\n")
+	return result
 }
 
-func (c *Client) CodeLines(ctx context.Context, input string) []CodeSnippet {
-	links := findLineLinks(input)
+func (c *Client) CodeLines(ctx context.Context, input string, allowFiles bool) []CodeSnippet {
+	links := findLineLinks(input, allowFiles)
 	if len(links) == 0 {
 		return nil
 	}

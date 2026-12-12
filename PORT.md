@@ -18,7 +18,7 @@ All 23 commands support slash and prefix invocation. All 51 original prefix alia
 
 - Only the app or team owner can run `restart` and `say`. Restart relies on a service manager and uses the user cache for the restart notice. Sticky messages are not ported.
 - `notsupport` keeps the original template, captions and reply attribution. It uses Go Medium, so lettering and emoji coverage differ. User installs can use channels supplied by the interaction without category data.
-- [Git line previews](README.md#code-previews) run on demand or automatically when enabled. Automatic previews skip recognized prefix commands. Ranges starting past the end of the file are ignored.
+- [Git line previews](README.md#code-previews) run on demand or automatically when enabled. Filenames link to the original files or selected lines. The manual command also sends whole files as attachments for links without line numbers. Automatic previews skip those links and recognized prefix commands. Ranges starting past the end of the file are ignored.
 
 - Kept the **Translate to English** and **OCR** message actions. Added **Inspect characters** on messages and **Anti** on users.
 - Kept prefix reply edits, reaction deletion, cooldowns, all three GIF templates and the cozy SVG.

@@ -18,11 +18,16 @@ func text(content string) api.SendMessageData {
 	return api.SendMessageData{Content: content}
 }
 
+func attachment(name string, data []byte) sendpart.File {
+	return sendpart.File{
+		Name:   name,
+		Reader: bytes.NewReader(data),
+	}
+}
+
 func file(name string, data []byte) api.SendMessageData {
 	return api.SendMessageData{
-		Files: []sendpart.File{
-			{Name: name, Reader: bytes.NewReader(data)},
-		},
+		Files: []sendpart.File{attachment(name, data)},
 	}
 }
 

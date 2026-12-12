@@ -37,11 +37,11 @@ Startup requires a successful application owner lookup for cooldown exemptions. 
 
 ## Code previews
 
-Use `/codepreview` with one to three space-separated file links in the `links` field, or paste them after `vg!codepreview`. Include a line or range such as `#L12`, `#L12-L20` or `#L12-20`. GitHub, GitLab, Gitea and Forgejo links are supported. Wrap a link in `||` to hide the preview as a spoiler or in `<...>` to skip it.
+Use `/codepreview` with one to three space-separated file links in the `links` field, or paste them after `vg!codepreview`. A plain file link sends the whole file as an attachment. Add `#L12`, `#L12-L20` or `#L12-20` to preview lines inline. You can mix both kinds of links in one command. Click a filename in the reply to open the original file or selected lines. GitHub, GitLab, Gitea and Forgejo links are supported. Wrap a link in `||` to hide the preview as a spoiler or in `<...>` to skip it.
 
-Set `auto_code_preview = true` under `[bot]` and enable Message Content Intent in the Developer Portal to preview links in new server messages and bot DMs. This works even with prefixes disabled. The default is off. Manage Messages lets the bot suppress the original embeds after replying.
+Set `auto_code_preview = true` under `[bot]` and enable Message Content Intent in the Developer Portal to preview line links in new server messages and bot DMs. Automatic previews ignore links without line numbers. This works even with prefixes disabled. The default is off. Manage Messages lets the bot suppress the original embeds after replying.
 
-The bot fetches the raw files directly from public hosts without credentials or redirects. Each file is limited to 1 MiB and the combined preview must fit in 2000 characters. Automatic previews silently skip failures. The command explains when it can't produce a preview.
+The bot fetches the raw files directly from public hosts without credentials or redirects. Each file is limited to 1 MiB and the combined inline preview must fit in 2000 characters. Automatic previews silently skip failures. The command explains when it can't produce a preview.
 
 ## Channel guidance
 
