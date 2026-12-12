@@ -15,6 +15,7 @@ All 23 commands support slash and prefix invocation. All 51 original prefix alia
 | AI | `qwen`, `gemini` |
 | Owner | `restart`, `say` |
 
+- Help lists the Owner category and suggests its commands only to the app or team owner. Anyone can look up `say` or `restart` directly.
 - Only the app or team owner can run `restart` and `say`. Restart relies on a service manager and uses the user cache for the restart notice. Sticky messages are not ported.
 - `notsupport` keeps the original template, captions and reply attribution. It uses Go Medium, so lettering and emoji coverage differ. User installs can use channels supplied by the interaction without category data.
 - [Git line previews](README.md#code-previews) run on demand or automatically when enabled. Filenames link to the original files or selected lines. The manual command also sends whole files as attachments for links without line numbers. Automatic previews skip those links and recognized prefix commands. Ranges starting past the end of the file are ignored.

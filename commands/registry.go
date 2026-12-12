@@ -15,6 +15,7 @@ import (
 )
 
 type Input struct {
+	IsOwner     bool
 	CachedUsers int
 	React       func(discord.APIEmoji)
 	Progress    func(string)
@@ -50,7 +51,7 @@ type Command struct {
 	Users       []discord.UserID
 
 	ParsePrefix func(string) map[string]string
-	Complete    func(field, query string) []discord.StringChoice
+	Complete    func(field, query string, isOwner bool) []discord.StringChoice
 	Run         Handler
 }
 
@@ -64,7 +65,6 @@ type Registry struct {
 	Names        map[string]*Command
 	Menus        map[string]*Command
 	Prefixes     []string
-	Categories   []string
 	Started      time.Time
 }
 
@@ -126,13 +126,6 @@ func (r *Registry) SortByCategory() {
 	slices.SortFunc(r.Commands, func(a, b *Command) int {
 		return cmp.Or(cmp.Compare(a.Category, b.Category), cmp.Compare(a.Name, b.Name))
 	})
-
-	r.Categories = r.Categories[:0]
-	for i, c := range r.Commands {
-		if i == 0 || r.Commands[i-1].Category != c.Category {
-			r.Categories = append(r.Categories, c.Category)
-		}
-	}
 }
 
 func (r *Registry) Add(c Command) {

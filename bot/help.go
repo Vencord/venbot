@@ -91,7 +91,8 @@ func (b *bot) watchHelp(msg *discord.Message, menu *helpMenu, token string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		out := info.HelpPage(b.registry, menu.guild, menu.invocation, menu.page, true)
+		help := info.NewHelpMenu(b.registry, menu.owner == b.ownerID)
+		out := help.Page(menu.guild, menu.invocation, menu.page, true)
 		client := b.client.WithContext(ctx)
 		if token != "" {
 			client.EditInteractionResponse(b.appID, token, api.EditInteractionResponseData{
@@ -129,7 +130,8 @@ func (b *bot) navigate(
 		return "This button is not for you! 💢"
 	}
 
-	total := len(b.registry.Categories)
+	help := info.NewHelpMenu(b.registry, menu.owner == b.ownerID)
+	total := help.PageCount()
 	page := menu.page
 	switch data := e.Data.(type) {
 	case *discord.ButtonInteraction:
@@ -173,7 +175,7 @@ func (b *bot) navigate(
 		}
 	}
 
-	out := info.HelpPage(b.registry, menu.guild, menu.invocation, page, false)
+	out := help.Page(menu.guild, menu.invocation, page, false)
 	updated := respond(api.UpdateMessage, &api.InteractionResponseData{
 		Components:      &out.Components,
 		Flags:           out.Flags,

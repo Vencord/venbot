@@ -231,6 +231,7 @@ func (b *bot) run(ctx context.Context, c *commands.Command, in commands.Input) (
 		b.state.Unlock()
 	}
 
+	in.IsOwner = in.Sender.ID == b.ownerID
 	out = c.Run(work, in)
 	if work.Err() != nil {
 		return api.SendMessageData{Content: "That took too long. Please try again."}

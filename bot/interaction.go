@@ -41,7 +41,8 @@ func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
 		if c != nil && c.Complete != nil && c.Allows(e.SenderID()) {
 			for _, opt := range data.Options {
 				if opt.Focused {
-					results := c.Complete(opt.Name, opt.String())
+					isOwner := e.SenderID() == b.ownerID
+					results := c.Complete(opt.Name, opt.String(), isOwner)
 					choices = append(choices, results[:min(25, len(results))]...)
 					break
 				}

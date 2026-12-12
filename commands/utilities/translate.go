@@ -47,7 +47,7 @@ func (r group) addTranslate() {
 	})
 }
 
-func completeLanguage(_, query string) []discord.StringChoice {
+func completeLanguage(_, query string, _ bool) []discord.StringChoice {
 	query = strings.ToLower(query)
 
 	var choices []discord.StringChoice
