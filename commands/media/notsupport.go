@@ -1,4 +1,4 @@
-package support
+package media
 
 import (
 	"cmp"
@@ -41,7 +41,7 @@ type channelLabel struct {
 	Caption  string
 }
 
-func addNotSupport(r *commands.Registry, support discord.ChannelID) {
+func (r group) addNotSupport(support discord.ChannelID) {
 	r.Add(commands.Command{
 		Name:        "notsupport",
 		Category:    category,

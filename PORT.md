@@ -11,9 +11,8 @@ All 23 commands support slash and prefix invocation. All 51 original prefix alia
 | Info | `help`, `stats`, `source-code`, `discord-status`, `intl` |
 | Games | `coinflip`, `roll`, `howgay` |
 | Utilities | `chars`, `ocr`, `translate`, `wolfram`, `emoji-kitchen`, `codepreview` |
-| Media | `gif`, `anti`, `blobcatcozy`, `minky` |
+| Media | `gif`, `anti`, `blobcatcozy`, `minky`, `notsupport` |
 | AI | `qwen`, `gemini` |
-| Support | `notsupport` |
 | Owner | `restart`, `say` |
 
 - Only the app or team owner can run `restart` and `say`. Restart relies on a service manager and uses the user cache for the restart notice. Sticky messages are not ported.

@@ -7,7 +7,6 @@ import (
 	"venbotgo/commands/info"
 	"venbotgo/commands/media"
 	"venbotgo/commands/owner"
-	"venbotgo/commands/support"
 	"venbotgo/commands/utilities"
 	"venbotgo/config"
 )
@@ -18,9 +17,8 @@ func newRegistry(cfg config.Config) *commands.Registry {
 	ai.Register(r, cfg)
 	games.Register(r)
 	info.Register(r)
-	media.Register(r)
+	media.Register(r, cfg.Bot.SupportChannelID)
 	owner.Register(r)
-	support.Register(r, cfg.Bot.SupportChannelID)
 	utilities.Register(r, cfg)
 
 	r.SortByCategory()
