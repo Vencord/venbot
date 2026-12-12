@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,12 +11,38 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 )
 
-func (in Input) Invocation() string {
-	if in.Prefix == "" {
-		return "/" + in.Alias
+func (r *Registry) addHelp() {
+	r.add(Command{
+		Name:        "help",
+		Category:    "Info",
+		Aliases:     []string{"theylp", "shelp", "shiglp", "yardim", "yardım", "h", "?"},
+		Description: "List all commands or get help for a specific command",
+		Usage:       "[command]",
+
+		Options: discord.CommandOptions{
+			&discord.StringOption{
+				OptionName:   "command",
+				Description:  "Command or alias",
+				Autocomplete: true,
+			},
+		},
+
+		Complete: r.completeHelp,
+		Run:      r.help,
+	})
+}
+
+func (r *Registry) completeHelp(_, query string) []discord.StringChoice {
+	var choices []discord.StringChoice
+	query = strings.ToLower(query)
+
+	for _, cmd := range r.Commands {
+		if strings.Contains(cmd.Name, query) || slices.Contains(cmd.Aliases, query) {
+			choices = append(choices, discord.StringChoice{Name: cmd.Name, Value: cmd.Name})
+		}
 	}
 
-	return in.Prefix + in.Alias
+	return choices
 }
 
 func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {

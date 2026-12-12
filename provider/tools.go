@@ -15,6 +15,10 @@ import (
 	"venbotgo/config"
 )
 
+var mainContent = regexp.MustCompile(`(?is)<main\b[^<>]*>(.*?)(?:</main>|$)`)
+
+var markup = regexp.MustCompile(`(?is)<script\b.*?</script>|<style\b.*?</style>|<head\b.*?</head>|<svg\b.*?</svg>|<!--.*?-->|<[^<>]+>`)
+
 type webTools struct {
 	cfg      config.Config
 	searches int
@@ -120,9 +124,6 @@ func (c *Client) search(ctx context.Context, key, query string) map[string]any {
 
 	return map[string]any{"results": result.Grounding.Generic}
 }
-
-var mainContent = regexp.MustCompile(`(?is)<main\b[^<>]*>(.*?)(?:</main>|$)`)
-var markup = regexp.MustCompile(`(?is)<script\b.*?</script>|<style\b.*?</style>|<head\b.*?</head>|<svg\b.*?</svg>|<!--.*?-->|<[^<>]+>`)
 
 func (c *Client) page(ctx context.Context, cfg config.Config, input string) map[string]any {
 	target, err := url.Parse(input)

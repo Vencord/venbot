@@ -1,11 +1,5 @@
 package commands
 
-type language struct {
-	code string
-	flag string
-	name string
-}
-
 var languages = []language{
 	{"auto", "🏳️", "Auto Detect"},
 	{"af", "🇿🇦", "Afrikaans"},
@@ -141,4 +135,10 @@ var languages = []language{
 	{"yi", "🇮🇱", "Yiddish"},
 	{"yo", "🇳🇬", "Yoruba"},
 	{"zu", "🇿🇦", "Zulu"},
+}
+
+type language struct {
+	code string
+	flag string
+	name string
 }

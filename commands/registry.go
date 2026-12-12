@@ -56,6 +56,28 @@ type Command struct {
 	Run         Handler
 }
 
+type Registry struct {
+	BotUser      discord.User
+	translateIDs map[discord.GuildID]discord.CommandID
+	images       chan struct{}
+	Emoji        map[string]discord.Emoji
+	provider     *provider.Client
+	Commands     []*Command
+	Names        map[string]*Command
+	Menus        map[string]*Command
+	prefixes     []string
+	categories   []string
+	started      time.Time
+}
+
+func (in Input) Invocation() string {
+	if in.Prefix == "" {
+		return "/" + in.Alias
+	}
+
+	return in.Prefix + in.Alias
+}
+
 func (c *Command) Allows(id discord.UserID) bool {
 	return c.Users == nil || slices.Contains(c.Users, id)
 }
@@ -104,20 +126,6 @@ func number(raw string) float64 {
 	return n
 }
 
-type Registry struct {
-	BotUser      discord.User
-	translateIDs map[discord.GuildID]discord.CommandID
-	images       chan struct{}
-	Emoji        map[string]discord.Emoji
-	provider     *provider.Client
-	Commands     []*Command
-	Names        map[string]*Command
-	Menus        map[string]*Command
-	prefixes     []string
-	categories   []string
-	started      time.Time
-}
-
 func New(cfg config.Config) *Registry {
 	r := &Registry{
 		translateIDs: make(map[discord.GuildID]discord.CommandID),
@@ -129,15 +137,32 @@ func New(cfg config.Config) *Registry {
 		started:      time.Now(),
 	}
 
-	r.addOwnerCommands()
-	r.addInfo()
-	r.addGames()
-	r.addLookups()
-	r.addUtilities(cfg)
+	r.addRestart()
+	r.addSay()
+
+	r.addCoinflip()
+	r.addRoll()
+
+	r.addDiscordStatus()
+	r.addHelp()
+	r.addIntl()
+	r.addSource()
+	r.addStats()
+
+	r.addAnti()
+	r.addBlobcatCozy()
+	r.addChars()
 	r.addCodePreview()
-	r.addMedia()
+	r.addEmojiKitchen()
+	r.addGemini(cfg)
+	r.addGIF()
+	r.addHowGay()
+	r.addMinky()
+	r.addQwen(cfg)
+	r.addTranslate()
+	r.addWolfram(cfg)
+
 	r.addNotSupport(cfg.Bot.SupportChannelID)
-	r.addAI(cfg)
 
 	if cfg.Bot.OCR {
 		r.addOCR()
@@ -172,6 +197,13 @@ func (r *Registry) add(c Command) {
 
 	if c.Menu != "" {
 		r.Menus[c.Menu] = &c
+	}
+}
+
+func (r *Registry) restricted(users []discord.UserID, c Command) {
+	if len(users) > 0 {
+		c.Users = users
+		r.add(c)
 	}
 }
 

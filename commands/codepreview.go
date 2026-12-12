@@ -13,6 +13,13 @@ import (
 	"venbotgo/provider"
 )
 
+var (
+	previewTooLong = errors.New("That preview is too long. Try fewer lines or links.")
+	codeLanguage   = regexp.MustCompile(`^\w+$`)
+	linkEscapes    = strings.NewReplacer("(", "%28", ")", "%29", "\\", "%5C")
+	pathMarkup     = regexp.MustCompile(`[\\*_~|<>\[\]\x60]`)
+)
+
 func (r *Registry) addCodePreview() {
 	r.add(Command{
 		Name:        "codepreview",
@@ -83,13 +90,6 @@ func formatSnippets(files []provider.CodeSnippet) (string, error) {
 
 	return preview.String(), nil
 }
-
-var (
-	previewTooLong = errors.New("That preview is too long. Try fewer lines or links.")
-	codeLanguage   = regexp.MustCompile(`^\w+$`)
-	linkEscapes    = strings.NewReplacer("(", "%28", ")", "%29", "\\", "%5C")
-	pathMarkup     = regexp.MustCompile(`[\\*_~|<>\[\]\x60]`)
-)
 
 func formatSnippet(file provider.CodeSnippet) string {
 	label := strings.Join(strings.Fields(file.Path), " ")

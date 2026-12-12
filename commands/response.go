@@ -95,3 +95,12 @@ func truncate(s string, limit int) string {
 
 	return s
 }
+
+func missingInput(in Input, fallback string) api.SendMessageData {
+	if in.React == nil {
+		return text(fallback)
+	}
+
+	in.React("❓")
+	return api.SendMessageData{}
+}

@@ -15,6 +15,14 @@ import (
 	"unicode/utf8"
 )
 
+var (
+	lineURL       = regexp.MustCompile(`(?i)https?://[^\s<>|#]+(?:#L(\d+)(?:-L?(\d+))?)?`)
+	githubFile    = regexp.MustCompile(`^(/[^/]+/[^/]+)/blob/([^/]+)/(.+)$`)
+	gitlabFile    = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+/-)/blob/([^/]+)/(.+)$`)
+	giteaFile     = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+)/src/((?:branch|tag|commit)/[^/]+)/(.+)$`)
+	spoilerMarker = regexp.MustCompile(`\|\|`)
+)
+
 type CodeSnippet struct {
 	SourceURL string
 	Path      string
@@ -31,14 +39,6 @@ type lineLink struct {
 	end     uint64
 	spoiler bool
 }
-
-var (
-	lineURL       = regexp.MustCompile(`(?i)https?://[^\s<>|#]+(?:#L(\d+)(?:-L?(\d+))?)?`)
-	githubFile    = regexp.MustCompile(`^(/[^/]+/[^/]+)/blob/([^/]+)/(.+)$`)
-	gitlabFile    = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+/-)/blob/([^/]+)/(.+)$`)
-	giteaFile     = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+)/src/((?:branch|tag|commit)/[^/]+)/(.+)$`)
-	spoilerMarker = regexp.MustCompile(`\|\|`)
-)
 
 func rawFile(u *url.URL) (raw, path string) {
 	github := strings.EqualFold(u.Hostname(), "github.com")

@@ -1,0 +1,51 @@
+package commands
+
+import (
+	"context"
+	"math"
+	"math/rand/v2"
+	"strconv"
+
+	"github.com/diamondburned/arikawa/v3/api"
+	"github.com/diamondburned/arikawa/v3/discord"
+	"github.com/diamondburned/arikawa/v3/utils/json/option"
+)
+
+func (r *Registry) addRoll() {
+	r.add(Command{
+		Name:        "roll",
+		Category:    "Gambling",
+		Aliases:     []string{"dice", "die", "d", "d4", "d6", "d8", "d10", "d12", "d20"},
+		Description: "Roll a die",
+		Usage:       "[number of sides]",
+
+		Options: discord.CommandOptions{
+			&discord.IntegerOption{
+				OptionName:  "sides",
+				Description: "Number of sides (default 6)",
+				Min:         option.NewInt(1),
+			},
+		},
+
+		Run: roll,
+	})
+}
+
+func roll(_ context.Context, in Input) api.SendMessageData {
+	sides := in.Values["sides"]
+	switch in.Alias {
+	case "d4", "d6", "d8", "d10", "d12", "d20":
+		sides = in.Alias[1:]
+	}
+	if sides == "" {
+		sides = "6"
+	}
+
+	limit := number(sides)
+	if math.IsNaN(limit) || limit < 1 {
+		return text("That's no valid die!")
+	}
+
+	choice := math.Floor(1 + rand.Float64()*limit)
+	return text("🎲 " + strconv.FormatFloat(choice, 'f', -1, 64))
+}

@@ -11,11 +11,15 @@ import (
 	"time"
 )
 
+var ErrTooLarge = errors.New("response too large")
+
 type Client struct {
 	http  *http.Client
 	slots chan struct{}
 	keys  *keyMap
 }
+
+type statusError int
 
 func New() *Client {
 	return &Client{
@@ -33,8 +37,6 @@ func New() *Client {
 		keys:  &keyMap{},
 	}
 }
-
-var ErrTooLarge = errors.New("response too large")
 
 func (c *Client) request(req *http.Request, limit int64) ([]byte, error) {
 	data, _, err := c.exchange(req, limit)
@@ -101,8 +103,6 @@ func (c *Client) getJSON(ctx context.Context, url string, limit int64, out any) 
 
 	return json.Unmarshal(data, out)
 }
-
-type statusError int
 
 func (e statusError) Error() string {
 	return fmt.Sprintf("upstream returned HTTP %d", e)

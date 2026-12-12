@@ -9,18 +9,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 )
 
-func (r *Registry) addOwnerCommands() {
-	r.add(Command{
-		Name:        "restart",
-		Category:    "Administration",
-		Description: "Restart the bot",
-		OwnerOnly:   true,
-
-		Run: func(context.Context, Input) api.SendMessageData {
-			return text("Restarting...")
-		},
-	})
-
+func (r *Registry) addSay() {
 	r.add(Command{
 		Name:        "say",
 		Category:    "Administration",

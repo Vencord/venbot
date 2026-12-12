@@ -11,6 +11,16 @@ import (
 	lang "golang.org/x/text/language"
 )
 
+func (r *Registry) addDiscordStatus() {
+	r.add(Command{
+		Name:        "discord-status",
+		Category:    "Info",
+		Aliases:     []string{"dstatus", "ds"},
+		Description: "Check if discord incidents are happening",
+		Run:         r.status,
+	})
+}
+
 func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 	systems, incidents := r.provider.Status(ctx)
 	if systems == nil || incidents == nil {

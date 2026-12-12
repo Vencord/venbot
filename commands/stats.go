@@ -6,35 +6,13 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
-	"slices"
 	"strings"
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 )
 
-var sourceURL string
-
-func (r *Registry) addInfo() {
-	r.add(Command{
-		Name:        "help",
-		Category:    "Info",
-		Aliases:     []string{"theylp", "shelp", "shiglp", "yardim", "yardım", "h", "?"},
-		Description: "List all commands or get help for a specific command",
-		Usage:       "[command]",
-
-		Options: discord.CommandOptions{
-			&discord.StringOption{
-				OptionName:   "command",
-				Description:  "Command or alias",
-				Autocomplete: true,
-			},
-		},
-
-		Complete: r.completeHelp,
-		Run:      r.help,
-	})
-
+func (r *Registry) addStats() {
 	r.add(Command{
 		Name:        "stats",
 		Category:    "Info",
@@ -42,32 +20,6 @@ func (r *Registry) addInfo() {
 		Description: "Display information about the bot",
 		Run:         r.stats,
 	})
-
-	if sourceURL != "" {
-		r.add(Command{
-			Name:        "source-code",
-			Category:    "Info",
-			Aliases:     []string{"source"},
-			Description: "Get the source code for this bot",
-
-			Run: func(context.Context, Input) api.SendMessageData {
-				return text("I am free software! You can find my Source code at " + sourceURL)
-			},
-		})
-	}
-}
-
-func (r *Registry) completeHelp(_, query string) []discord.StringChoice {
-	var choices []discord.StringChoice
-	query = strings.ToLower(query)
-
-	for _, cmd := range r.Commands {
-		if strings.Contains(cmd.Name, query) || slices.Contains(cmd.Aliases, query) {
-			choices = append(choices, discord.StringChoice{Name: cmd.Name, Value: cmd.Name})
-		}
-	}
-
-	return choices
 }
 
 func buildVersion() string {

@@ -1,0 +1,53 @@
+package commands
+
+import (
+	"context"
+	"math/rand/v2"
+	"strings"
+
+	"github.com/diamondburned/arikawa/v3/api"
+	"github.com/diamondburned/arikawa/v3/discord"
+)
+
+func (r *Registry) addCoinflip() {
+	r.add(Command{
+		Name:        "coinflip",
+		Category:    "Gambling",
+		Aliases:     []string{"cf", "coin", "flip"},
+		Description: "Heads or tails?",
+		Usage:       "[bet]>",
+
+		Options: discord.CommandOptions{
+			&discord.StringOption{
+				OptionName:  "bet",
+				Description: "Guess the outcome",
+				Choices: []discord.StringChoice{
+					{Name: "Heads", Value: "heads"},
+					{Name: "Tails", Value: "tails"},
+				},
+			},
+		},
+
+		Run: coinflip,
+	})
+}
+
+func coinflip(_ context.Context, in Input) api.SendMessageData {
+	result := "Heads"
+	if rand.IntN(2) == 1 {
+		result = "Tails"
+	}
+
+	reply := "🪙 " + result + "!"
+	bet := strings.ToLower(in.Values["bet"])
+	switch {
+	case bet == "":
+		return text(reply)
+	case strings.HasPrefix(strings.ToLower(result), bet):
+		return text(reply + " You won")
+	case strings.HasPrefix("heads", bet) || strings.HasPrefix("tails", bet):
+		return text(reply + " You lost")
+	default:
+		return text("What's a " + codeblock(bet))
+	}
+}
