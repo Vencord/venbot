@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
@@ -64,16 +66,24 @@ func (t webTools) available() []map[string]any {
 	return tools
 }
 
-func (t *webTools) run(ctx context.Context, c *Client, name string, args map[string]string) map[string]any {
+func (t *webTools) run(ctx context.Context, c *Client, call toolCall, progress func(string)) map[string]any {
+	var args map[string]string
+	if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil || args == nil {
+		return map[string]any{"error": "Tool arguments must be a JSON object."}
+	}
+
+	name := call.Function.Name
 	switch {
 	case name == "search_web" && t.searches > 0:
+		progress("Searching the web...")
 		t.searches--
 		return c.search(ctx, t.cfg.Brave.APIKey, args["query"])
 	case name == "fetch_page" && t.pages > 0:
+		progress("Reading a web page...")
 		t.pages--
 		return c.page(ctx, t.cfg, args["url"])
 	default:
-		return map[string]any{"error": "Tool unavailable."}
+		return map[string]any{"error": "That tool is unavailable. Use an offered tool or answer with the information you have."}
 	}
 }
 
@@ -97,6 +107,7 @@ func (c *Client) search(ctx context.Context, key, query string) map[string]any {
 	if err != nil {
 		return map[string]any{"error": "Invalid search request."}
 	}
+	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Subscription-Token", key)
 
 	data, err := c.request(req, 256<<10)
@@ -110,6 +121,7 @@ func (c *Client) search(ctx context.Context, key, query string) map[string]any {
 	return map[string]any{"results": result.Grounding.Generic}
 }
 
+var mainContent = regexp.MustCompile(`(?is)<main\b[^<>]*>(.*?)(?:</main>|$)`)
 var markup = regexp.MustCompile(`(?is)<script\b.*?</script>|<style\b.*?</style>|<head\b.*?</head>|<svg\b.*?</svg>|<!--.*?-->|<[^<>]+>`)
 
 func (c *Client) page(ctx context.Context, cfg config.Config, input string) map[string]any {
@@ -131,13 +143,32 @@ func (c *Client) page(ctx context.Context, cfg config.Config, input string) map[
 	req.URL.RawQuery = query.Encode()
 	req.Header.Set("Secret", cfg.PageProxy.Secret)
 
-	data, err := c.request(req, 2<<20)
-	if err != nil || strings.IndexByte(string(data), 0) >= 0 {
+	data, headers, err := c.exchange(req, 2<<20)
+	if errors.Is(err, ErrTooLarge) {
+		return map[string]any{"error": "The page is too large to read."}
+	}
+	if status, ok := err.(statusError); ok {
+		return map[string]any{"error": fmt.Sprintf("Page request failed (HTTP %d).", status)}
+	}
+	if err != nil {
 		return map[string]any{"error": "Could not fetch the page."}
 	}
 
-	content := html.UnescapeString(markup.ReplaceAllString(string(data), " "))
-	text := []rune(strings.Join(strings.Fields(content), " "))
+	kind := strings.ToLower(headers.Get("Content-Type"))
+	if !strings.HasPrefix(kind, "text/") && !strings.Contains(kind, "json") && !strings.Contains(kind, "xml") {
+		return map[string]any{"error": "The URL did not return a text page."}
+	}
 
-	return map[string]any{"url": input, "text": string(text[:min(16000, len(text))])}
+	content := string(data)
+	if strings.Contains(kind, "html") {
+		if main := mainContent.FindStringSubmatch(content); main != nil {
+			content = main[1]
+		}
+
+		content = html.UnescapeString(markup.ReplaceAllString(content, " "))
+		content = strings.Join(strings.Fields(content), " ")
+	}
+
+	text := []rune(content)
+	return map[string]any{"url": target.String(), "text": string(text[:min(16000, len(text))])}
 }

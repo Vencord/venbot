@@ -20,7 +20,7 @@ type Client struct {
 func New() *Client {
 	return &Client{
 		http: &http.Client{
-			Timeout: 2 * time.Minute,
+			Timeout: 3 * time.Minute,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) > 4 || via[0].Method != http.MethodGet || len(via[0].Header) > 0 {
 					return http.ErrUseLastResponse

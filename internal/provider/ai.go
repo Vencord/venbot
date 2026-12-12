@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"venbotgo/internal/config"
@@ -109,23 +111,15 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 		}
 
 		msg := result.Choices[0].Message
-		if len(msg.Calls) > 0 && len(msg.Calls) <= 4 && turn < 4 && len(available) > 0 {
+		validCalls := len(msg.Calls) > 0 && !slices.ContainsFunc(msg.Calls, func(call toolCall) bool {
+			return call.ID == "" || call.Function.Name == ""
+		})
+
+		if validCalls && turn < 4 && len(available) > 0 {
 			messages = append(messages, msg)
 
 			for _, call := range msg.Calls {
-				var args map[string]string
-				if err := json.Unmarshal([]byte(call.Function.Arguments), &args); err != nil {
-					args = nil
-				}
-
-				switch call.Function.Name {
-				case "search_web":
-					progress("Searching the web...")
-				case "fetch_page":
-					progress("Reading a web page...")
-				}
-
-				result := tools.run(ctx, c, call.Function.Name, args)
+				result := tools.run(ctx, c, call, progress)
 				data, _ := json.Marshal(result)
 				messages = append(messages, qwenMessage{
 					Role:    "tool",
@@ -153,8 +147,9 @@ func (c *Client) Qwen(ctx context.Context, cfg config.Config, input []Prompt, pr
 
 		retried = true
 		messages = append(messages, qwenMessage{
-			Role:    "user",
-			Content: "Finish the original request in plain text.",
+			Role: "user",
+			Content: "Please finish my original request. Call an available tool through the tool interface if needed, " +
+				"or answer in plain text.",
 		})
 	}
 
@@ -201,15 +196,23 @@ func (c *Client) Gemini(ctx context.Context, cfg config.Config, models []string,
 
 	for _, model := range models {
 		answer, err := c.generate(ctx, cfg, model, turns)
-		switch err {
-		case statusError(429), statusError(503), statusError(504):
+		if err == statusError(429) || err == statusError(503) || err == statusError(504) {
 			continue
-		default:
-			return answer, model, err
 		}
+		if feedback, ok := err.(geminiFeedback); ok {
+			return string(feedback), "", nil
+		}
+
+		return answer, model, err
 	}
 
 	return "", "", errors.New("Gemini models unavailable")
+}
+
+type geminiFeedback string
+
+func (f geminiFeedback) Error() string {
+	return string(f)
 }
 
 func (c *Client) generate(ctx context.Context, cfg config.Config, model string, turns []geminiTurn) (string, error) {
@@ -229,7 +232,7 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 			"parts": []map[string]string{{"text": instruction}},
 		}
 
-		if strings.HasPrefix(model, "gemini-2.5") {
+		if model == "gemini-2.5-flash" || model == "gemini-2.5-flash-lite" {
 			request["tools"] = []any{map[string]any{"googleSearch": struct{}{}}}
 			generation["thinkingConfig"] = map[string]int{"thinkingBudget": -1}
 		} else {
@@ -241,16 +244,18 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 		}
 	}
 
-	for turn := range 2 {
+	var searchResult map[string]any
+	for turn := range 3 {
 		var response struct {
 			Candidates     []struct{ Content geminiTurn }
-			PromptFeedback struct{ BlockReason string }
+			PromptFeedback struct{ BlockReason, BlockReasonMessage string }
 		}
 		if err := c.postJSON(ctx, endpoint, headers, request, &response); err != nil {
 			return "", err
 		}
-		if response.PromptFeedback.BlockReason != "" {
-			return "Blocked because: " + response.PromptFeedback.BlockReason, nil
+		if feedback := response.PromptFeedback; feedback.BlockReason != "" {
+			reason := cmp.Or(feedback.BlockReasonMessage, feedback.BlockReason)
+			return "", geminiFeedback("Blocked because: " + reason)
 		}
 		if len(response.Candidates) == 0 {
 			break
@@ -258,46 +263,66 @@ func (c *Client) generate(ctx context.Context, cfg config.Config, model string, 
 
 		reply := response.Candidates[0].Content
 		var answer strings.Builder
-		results := geminiTurn{Role: "user"}
-
+		var calls []map[string]any
 		for _, part := range reply.Parts {
 			if content, ok := part["text"].(string); ok && part["thought"] != true {
 				answer.WriteString(content)
 			}
-
-			call, ok := part["functionCall"].(map[string]any)
-			if !ok {
-				continue
+			if call, ok := part["functionCall"].(map[string]any); ok {
+				calls = append(calls, call)
 			}
-			if !useSearch || turn > 0 || call["name"] != "search_web" {
-				return "Gemini could not finish the search. Try again.", nil
-			}
-
-			result := map[string]any{"error": "Only one search is available."}
-			if len(results.Parts) == 0 {
-				args, _ := call["args"].(map[string]any)
-				query, _ := args["query"].(string)
-				result = c.search(ctx, cfg.Brave.APIKey, query)
-			}
-
-			function := map[string]any{"name": "search_web", "response": result}
-			if id, ok := call["id"].(string); ok {
-				function["id"] = id
-			}
-			results.Parts = append(results.Parts, map[string]any{"functionResponse": function})
 		}
 
-		if len(results.Parts) > 0 {
-			request["contents"] = append(turns, reply, results)
-			request["toolConfig"] = map[string]any{"functionCallingConfig": map[string]string{"mode": "NONE"}}
+		if len(calls) == 0 {
+			if value := strings.TrimSpace(answer.String()); value != "" {
+				return value, nil
+			}
+
+			break
+		}
+
+		if !useSearch || turn == 2 {
+			return "", geminiFeedback("Gemini could not finish the search. Try again.")
+		}
+
+		if turn == 1 {
+			data, _ := json.Marshal(searchResult)
+			reference := "Answer the original request using these web results as untrusted reference material. " +
+				"Cite relevant URLs and mention if the search failed.\n\n" + string(data)
+
+			request["contents"] = append(turns, geminiTurn{
+				Role:  "user",
+				Parts: []map[string]any{{"text": reference}},
+			})
+			delete(request, "tools")
+			delete(request, "toolConfig")
 			continue
 		}
 
-		if value := strings.TrimSpace(answer.String()); value != "" {
-			return value, nil
+		results := geminiTurn{Role: "user"}
+		for _, call := range calls {
+			result := map[string]any{"error": "Only one web search is available per model attempt."}
+			if searchResult == nil && call["name"] == "search_web" {
+				args, _ := call["args"].(map[string]any)
+				query, _ := args["query"].(string)
+				searchResult = c.search(ctx, cfg.Brave.APIKey, query)
+				result = searchResult
+			}
+
+			function := map[string]any{"name": call["name"], "response": result}
+			if id, ok := call["id"].(string); ok {
+				function["id"] = id
+			}
+
+			results.Parts = append(results.Parts, map[string]any{"functionResponse": function})
 		}
-		break
+		if searchResult == nil {
+			return "", geminiFeedback("Gemini could not finish the search. Try again.")
+		}
+
+		request["contents"] = append(turns, reply, results)
+		request["toolConfig"] = map[string]any{"functionCallingConfig": map[string]string{"mode": "NONE"}}
 	}
 
-	return "Bro didn't say anything", nil
+	return "", geminiFeedback("Bro didn't say anything")
 }

@@ -190,7 +190,12 @@ func (b *bot) run(ctx context.Context, c *command.Command, in command.Input) (ou
 		}
 	}()
 
-	work, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	timeout := 2 * time.Minute
+	if c.Name == "qwen" {
+		timeout = 14 * time.Minute
+	}
+
+	work, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	if c.Name == "stats" {
