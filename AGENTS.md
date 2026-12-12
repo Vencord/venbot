@@ -1,7 +1,14 @@
 # VenbotGo rules
 
+## Project layout
+
+- Keep application packages at the project root. Put embedded images, emoji and templates in `assets/`.
+- Give each command its own file in `commands/` with its registration, handlers and command-specific helpers. Only directly related commands may share a file.
+- Put reusable helpers in `utils/`, grouped by purpose in files such as `text.go` and `markdown.go`. Judge a helper by what it does, even if it has only one caller. For example, title casing belongs in `utils/text.go`, while language lookup and flag handling belong with Translate.
+
 ## Formatting
 
+- In Go files, put package-level constants and variables first, then types (including structs and interfaces), then functions and methods.
 - Use blank lines generously between logical steps. Keep a variable declaration, its immediate use and error check together. Leave a blank line before the next step.
 - Group short related guards. Separate longer checks that declare variables or do substantial work.
 - Never put control flow bodies on one line. Use multiline calls and literals for nontrivial arguments.
