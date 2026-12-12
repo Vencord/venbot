@@ -4,15 +4,21 @@ Compared with [Venbot at `75aafca`](https://github.com/Vencord/venbot/tree/75aaf
 
 ## Ported
 
-All 19 commands support slash and prefix invocation. All 49 original prefix aliases are preserved.
+All 23 commands support slash and prefix invocation. All 51 original prefix aliases are preserved.
 
 | Area | Commands |
 | --- | --- |
 | Info | `help`, `stats`, `source-code`, `discord-status`, `intl` |
 | Games | `coinflip`, `roll`, `howgay` |
-| Utilities | `chars`, `ocr`, `translate`, `wolfram`, `emoji-kitchen` |
+| Utilities | `chars`, `ocr`, `translate`, `wolfram`, `emoji-kitchen`, `codepreview` |
 | Media | `gif`, `anti`, `blobcatcozy`, `minky` |
 | AI | `qwen`, `gemini` |
+| Support | `notsupport` |
+| Administration | `restart`, `say` |
+
+- Only the app or team owner can run `restart` and `say`. Restart relies on a service manager and uses the user cache for the restart notice. Sticky messages are not ported.
+- `notsupport` keeps the original template, captions and reply attribution. It uses Go Medium, so lettering and emoji coverage differ. User installs can use channels supplied by the interaction without category data.
+- [Git line previews](README.md#code-previews) run on demand or automatically when enabled. Automatic previews skip recognized prefix commands. Ranges starting past the end of the file are ignored.
 
 - Kept the **Translate to English** and **OCR** message actions. Added **Inspect characters** on messages and **Anti** on users.
 - Kept prefix reply edits, reaction deletion, cooldowns, all three GIF templates and the cozy SVG.
@@ -24,16 +30,16 @@ All 19 commands support slash and prefix invocation. All 49 original prefix alia
 | Area | Prefix commands |
 | --- | --- |
 | Vencord and GitHub | `plugin`, `check-extension-version`, `reporter`, `link-github` |
-| Support | `channeltopic`, `faq`, `known-issue`, `notsupport`, `support` |
+| Support | `channeltopic`, `faq`, `known-issue`, `support` |
 | Moderation | `ban`, `softban`, `unban`, `whybanne`, `mute`, `prune`, `rule`, `slowmode`, `threads` |
 | Channels and roles | `set-name`, `set-topic`, `role-add`, `role-remove`, `save-roles`, `submissionpass`, `removesubmissionpass` |
 | Modmail and daily color | `modmail:post`, `cotd`, `reroll-cotd` |
 | XP and expressions | `xp`, `xp-leaderboard`, `top`, `mytop`, `emoji-leaderboard`, `reaction-leaderboard`, `sticker-leaderboard` |
-| Administration | `eval`, `restart`, `sql`, `sticky`, `update` |
+| Administration | `eval`, `sql`, `sticky`, `update` |
 
 | Other entry points | Omitted |
 | --- | --- |
-| Slash | `/say`, `/badge`, `/role-add`, `/modmail`, `/autorespond`, `/auto-response` |
+| Slash | `/badge`, `/role-add`, `/modmail`, `/autorespond`, `/auto-response` |
 | Message actions | Send Support Tag, Send FAQ Tag, Send Known Issue |
 
 TypeScript also retains automatic responses and OCR, ambient AI chat and DM tools, moderation, server automation, donor management, build tracking, XP and expression tracking, the database, stats API and website.

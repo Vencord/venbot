@@ -35,6 +35,27 @@ Use `-config path/to/config.toml` to select another config. The startup invite m
 
 Startup requires a successful application owner lookup for cooldown exemptions. VenbotGo syncs the bundled application emoji for help, Discord Status, Translate and cooldown reactions. It uploads missing icons by name and stops if the sync fails.
 
+## Code previews
+
+Use `/codepreview` with one to three space-separated file links in the `links` field, or paste them after `vg!codepreview`. Include a line or range such as `#L12`, `#L12-L20` or `#L12-20`. GitHub, GitLab, Gitea and Forgejo links are supported. Wrap a link in `||` to hide the preview as a spoiler or in `<...>` to skip it.
+
+Set `auto_code_preview = true` under `[bot]` and enable Message Content Intent in the Developer Portal to preview links in new server messages and bot DMs. This works even with prefixes disabled. The default is off. Manage Messages lets the bot suppress the original embeds after replying.
+
+The bot fetches the raw files directly from public hosts without credentials or redirects. Each file is limited to 1 MiB and the combined preview must fit in 2000 characters. Automatic previews silently skip failures. The command explains when it can't produce a preview.
+
+## Channel guidance
+
+Use `/notsupport` in a server to point someone to another channel. Set `support_channel_id` under `[bot]` to give that server a default destination. With a user-only install, select the destination explicitly. Discord may omit category names.
+
+The prefix aliases are `ns` and `nots`. For example, `vg!ns #support ask here | you are here` takes a channel mention and two optional captions. When used in a reply, the bot replies to the original author, credits the invoker and deletes the command if it has Manage Messages.
+
+## Owner commands
+
+Only the application or team owner can use `say` and `restart`. Guild administrators can adjust slash command visibility, but the bot still checks ownership.
+
+- `/say` sends the supplied content with an optional `reply-to` message ID and confirms privately. If the bot can't post directly, it uses an interaction response without a reply reference. User mentions are allowed. Role and everyone mentions are disabled. The prefix version can be used as a reply.
+- `/restart` and `vg!restart` exit cleanly. Run under a supervisor such as systemd with `Restart=always` to bring the bot back up. Without a supervisor the bot stays stopped. For non-ephemeral replies, the bot saves the channel and message IDs under `venbotgo` in the user cache and tries to update the notice on startup.
+
 ## Providers and privacy
 
 Translate, the Translate to English message action and Emoji Kitchen are available to everyone. They use the same built-in API keys as Venbot. Google receives the text submitted for translation and Tenor receives the emoji pair.
