@@ -5,19 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
 	"venbotgo/config"
+	"venbotgo/utils"
 )
-
-var mainContent = regexp.MustCompile(`(?is)<main\b[^<>]*>(.*?)(?:</main>|$)`)
-
-var markup = regexp.MustCompile(`(?is)<script\b.*?</script>|<style\b.*?</style>|<head\b.*?</head>|<svg\b.*?</svg>|<!--.*?-->|<[^<>]+>`)
 
 type webTools struct {
 	cfg      config.Config
@@ -107,7 +102,8 @@ func (c *Client) search(ctx context.Context, key, query string) map[string]any {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.search.brave.com/res/v1/llm/context?"+params.Encode(), nil)
+	endpoint := "https://api.search.brave.com/res/v1/llm/context?" + params.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return map[string]any{"error": "Invalid search request."}
 	}
@@ -162,12 +158,7 @@ func (c *Client) page(ctx context.Context, cfg config.Config, input string) map[
 
 	content := string(data)
 	if strings.Contains(kind, "html") {
-		if main := mainContent.FindStringSubmatch(content); main != nil {
-			content = main[1]
-		}
-
-		content = html.UnescapeString(markup.ReplaceAllString(content, " "))
-		content = strings.Join(strings.Fields(content), " ")
+		content = utils.HTMLText(content)
 	}
 
 	text := []rune(content)

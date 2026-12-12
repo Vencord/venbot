@@ -9,6 +9,8 @@ import (
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addHelp() {
@@ -63,23 +65,24 @@ func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {
 	}
 
 	if cmd == nil {
-		return components(display("Command " + inlineCode(truncate(query, 100)) + " not found."))
+		name := utils.InlineCode(utils.Truncate(query, 100))
+		return utils.Components(utils.Display("Command " + name + " not found."))
 	}
 
 	title := strings.ToUpper(cmd.Name[:1]) + cmd.Name[1:]
 	items := []discord.Component{
-		display("## " + title),
-		display(r.description(cmd, in.GuildID)),
+		utils.Display("## " + title),
+		utils.Display(r.description(cmd, in.GuildID)),
 		&discord.SeparatorComponent{Divider: true},
 	}
 
 	if len(cmd.Aliases) > 0 {
-		items = append(items, display("### Aliases\n"+codeList(cmd.Aliases)))
+		items = append(items, utils.Display("### Aliases\n"+utils.CodeList(cmd.Aliases)))
 	}
 
 	if in.Prefix != "" && cmd.Usage != "" {
 		usage := in.Prefix + cmd.Name + " " + cmd.Usage
-		items = append(items, display("### Usage\n"+codeblock(usage)))
+		items = append(items, utils.Display("### Usage\n"+utils.CodeBlock(usage)))
 	}
 
 	if in.Prefix == "" {
@@ -89,42 +92,31 @@ func (r *Registry) help(_ context.Context, in Input) api.SendMessageData {
 			fmt.Fprintf(&usage, " %s:", opt.Name())
 		}
 
-		items = append(items, display("### Usage\n"+codeblock(usage.String())))
+		items = append(items, utils.Display("### Usage\n"+utils.CodeBlock(usage.String())))
 		if cmd.Menu != "" {
-			items = append(items, display("Apps menu - "+cmd.Menu))
+			items = append(items, utils.Display("Apps menu - "+cmd.Menu))
 		}
 	}
 
 	if cmd.OwnerOnly {
-		items = append(items, largeSeparator(true), display("Only available to the bot owner."))
+		items = append(items, utils.LargeSeparator(true), utils.Display("Only available to the bot owner."))
 	} else if cmd.Users != nil {
-		items = append(items, largeSeparator(true), display("Only available to approved users."))
+		items = append(items, utils.LargeSeparator(true), utils.Display("Only available to approved users."))
 	}
 
-	return components(&discord.ContainerComponent{Components: items})
-}
-
-func codeList(values []string) string {
-	codes := make([]string, len(values))
-	for i, value := range values {
-		codes[i] = inlineCode(value)
-	}
-
-	return strings.Join(codes, ", ")
-}
-
-func largeSeparator(divider bool) *discord.SeparatorComponent {
-	return &discord.SeparatorComponent{
-		Spacing: discord.SeparatorComponentSpacingLargePadding,
-		Divider: divider,
-	}
+	return utils.Components(&discord.ContainerComponent{Components: items})
 }
 
 func (r *Registry) HelpPages() int {
 	return len(r.categories)
 }
 
-func (r *Registry) HelpPage(guild discord.GuildID, invocation string, page int, expired bool) api.SendMessageData {
+func (r *Registry) HelpPage(
+	guild discord.GuildID,
+	invocation string,
+	page int,
+	expired bool,
+) api.SendMessageData {
 	hint := "Use `" + invocation + " <command>` for more information on a specific command!"
 	var items []discord.Component
 
@@ -136,21 +128,21 @@ func (r *Registry) HelpPage(guild discord.GuildID, invocation string, page int, 
 				label = "My prefix is "
 			}
 
-			description = label + codeList(r.prefixes) + ".\n" + hint
+			description = label + utils.CodeList(r.prefixes) + ".\n" + hint
 		}
 
 		if sourceURL != "" {
 			description += "\n\nYou can find my source code [here](" + sourceURL + ")."
 		}
 
-		items = append(items, display("# Help Menu"), display(description))
+		items = append(items, utils.Display("# Help Menu"), utils.Display(description))
 	} else {
 		category := r.categories[page-1]
 		items = append(items,
-			display("# "+category+" Commands"),
-			display(r.commandList(category, guild)),
-			largeSeparator(false),
-			display(hint),
+			utils.Display("# "+category+" Commands"),
+			utils.Display(r.commandList(category, guild)),
+			utils.LargeSeparator(false),
+			utils.Display(hint),
 		)
 	}
 
@@ -166,16 +158,16 @@ func (r *Registry) HelpPage(guild discord.GuildID, invocation string, page int, 
 		})
 	}
 
-	items = append(items, largeSeparator(true), &discord.ActionRowComponent{jump})
+	items = append(items, utils.LargeSeparator(true), &discord.ActionRowComponent{jump})
 	if !expired {
-		items = append(items, largeSeparator(true), r.navigation(page))
+		items = append(items, utils.LargeSeparator(true), r.navigation(page))
 	}
 
 	if page != 0 {
-		items = append(items, display(fmt.Sprintf("-# Page %d/%d", page, r.HelpPages())))
+		items = append(items, utils.Display(fmt.Sprintf("-# Page %d/%d", page, r.HelpPages())))
 	}
 
-	return components(&discord.ContainerComponent{
+	return utils.Components(&discord.ContainerComponent{
 		AccentColor: 0x5865f2,
 		Components:  items,
 	})
@@ -216,7 +208,8 @@ func (r *Registry) commandList(category string, guild discord.GuildID) string {
 			padding = "\u200b"
 		}
 
-		rows[i] = fmt.Sprintf("`%s %-*s`%s%s", padding, width, cmd.Name, embedSpaces(3), r.description(cmd, guild))
+		name := fmt.Sprintf("`%s %-*s`", padding, width, cmd.Name)
+		rows[i] = name + utils.EmbedSpaces(3) + r.description(cmd, guild)
 	}
 
 	return strings.Join(rows, "\n")

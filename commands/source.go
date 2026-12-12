@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/diamondburned/arikawa/v3/api"
+
+	"venbotgo/utils"
 )
 
 var sourceURL string
@@ -20,7 +22,7 @@ func (r *Registry) addSource() {
 		Description: "Get the source code for this bot",
 
 		Run: func(context.Context, Input) api.SendMessageData {
-			return text("I am free software! You can find my Source code at " + sourceURL)
+			return utils.Text("I am free software! You can find my Source code at " + sourceURL)
 		},
 	})
 }

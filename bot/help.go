@@ -12,6 +12,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
 	"venbotgo/commands"
+	"venbotgo/utils"
 )
 
 type helpMenus struct {
@@ -175,7 +176,7 @@ func (b *bot) navigate(
 	updated := respond(api.UpdateMessage, &api.InteractionResponseData{
 		Components:      &out.Components,
 		Flags:           out.Flags,
-		AllowedMentions: noMentions(),
+		AllowedMentions: utils.NoMentions(),
 	})
 	if updated {
 		b.watchHelp(e.Message, &helpMenu{

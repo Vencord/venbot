@@ -7,6 +7,8 @@ import (
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/utils"
 )
 
 var lineAnchor = regexp.MustCompile(`(?i)#L\d`)
@@ -37,7 +39,7 @@ func (b *bot) autoCodePreview(ctx context.Context, msg *discord.Message) {
 	_, err = client.SendMessageComplex(msg.ChannelID, api.SendMessageData{
 		Content:         content,
 		Reference:       &discord.MessageReference{MessageID: msg.ID},
-		AllowedMentions: noMentions(),
+		AllowedMentions: utils.NoMentions(),
 	})
 	if err != nil || !msg.GuildID.IsValid() || msg.Flags&discord.SuppressEmbeds != 0 {
 		return

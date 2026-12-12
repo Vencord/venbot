@@ -18,6 +18,8 @@ import (
 	"venbotgo/config"
 )
 
+const slowDown = "Slow down! 🐌"
+
 type bot struct {
 	stop     context.CancelFunc
 	appID    discord.AppID
@@ -30,6 +32,24 @@ type bot struct {
 	work     chan struct{}
 	state    recent
 	sends    [256]sync.Mutex
+}
+
+type limitKey struct {
+	user    discord.UserID
+	command string
+}
+
+type seenUser struct {
+	id      discord.UserID
+	expires time.Time
+}
+
+type recent struct {
+	sync.Mutex
+	cooldowns map[limitKey]time.Time
+	replies   map[discord.MessageID]reply
+	users     map[string]seenUser
+	nextSweep time.Time
 }
 
 func Run(ctx context.Context, cfg config.Bot, registry *commands.Registry, registerOnly bool) error {
@@ -189,10 +209,6 @@ func report(operation string, err error) {
 	}
 }
 
-func noMentions() *api.AllowedMentions {
-	return &api.AllowedMentions{Parse: []api.AllowedMentionType{}}
-}
-
 func (b *bot) run(ctx context.Context, c *commands.Command, in commands.Input) (out api.SendMessageData) {
 	defer func() {
 		if recover() != nil {
@@ -223,24 +239,6 @@ func (b *bot) run(ctx context.Context, c *commands.Command, in commands.Input) (
 	return out
 }
 
-type limitKey struct {
-	user    discord.UserID
-	command string
-}
-
-type seenUser struct {
-	id      discord.UserID
-	expires time.Time
-}
-
-type recent struct {
-	sync.Mutex
-	cooldowns map[limitKey]time.Time
-	replies   map[discord.MessageID]reply
-	users     map[string]seenUser
-	nextSweep time.Time
-}
-
 func newRecent() recent {
 	return recent{
 		cooldowns: make(map[limitKey]time.Time),
@@ -249,9 +247,12 @@ func newRecent() recent {
 	}
 }
 
-const slowDown = "Slow down! 🐌"
-
-func (b *bot) admit(c *commands.Command, user discord.UserID, guild discord.GuildID, member *discord.Member) string {
+func (b *bot) admit(
+	c *commands.Command,
+	user discord.UserID,
+	guild discord.GuildID,
+	member *discord.Member,
+) string {
 	if c.OwnerOnly && user != b.ownerID || !c.Allows(user) {
 		return "You don't have access to this command."
 	}

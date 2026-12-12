@@ -11,6 +11,8 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 	"golang.org/x/text/unicode/runenames"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addChars() {
@@ -34,7 +36,7 @@ func (r *Registry) addChars() {
 				value = in.Quote.Content
 			}
 			if value == "" {
-				return text("https://www.youtube.com/watch?v=hiRacdl02w4")
+				return utils.Text("https://www.youtube.com/watch?v=hiRacdl02w4")
 			}
 
 			loadNames.Do(func() {
@@ -92,9 +94,9 @@ func chars(value string, names map[rune]string) api.SendMessageData {
 	}
 
 	output := strings.TrimSuffix(result.String(), "\n")
-	if length(output) > 2000 {
-		return text("Result too long D:")
+	if utils.UTF16Len(output) > 2000 {
+		return utils.Text("Result too long D:")
 	}
 
-	return text(output)
+	return utils.Text(output)
 }

@@ -7,6 +7,8 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addSay() {
@@ -34,8 +36,8 @@ func (r *Registry) addSay() {
 
 func say(_ context.Context, in Input) api.SendMessageData {
 	content := in.Values["content"]
-	if strings.TrimSpace(content) == "" || length(content) > 2000 {
-		return text("Provide a message of up to 2000 characters.")
+	if strings.TrimSpace(content) == "" || utils.UTF16Len(content) > 2000 {
+		return utils.Text("Provide a message of up to 2000 characters.")
 	}
 
 	out := api.SendMessageData{
@@ -49,7 +51,7 @@ func say(_ context.Context, in Input) api.SendMessageData {
 	if reply := in.Values["reply-to"]; reply != "" {
 		id, err := discord.ParseSnowflake(reply)
 		if err != nil || !id.IsValid() {
-			return text("Provide a message ID to reply to.")
+			return utils.Text("Provide a message ID to reply to.")
 		}
 
 		out.Reference = &discord.MessageReference{MessageID: discord.MessageID(id)}

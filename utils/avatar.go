@@ -1,4 +1,4 @@
-package media
+package utils
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 	"image/gif"
 )
 
-type avatar struct {
+type Avatar struct {
 	still     image.Image
 	animation *gif.GIF
 	canvas    *image.RGBA
@@ -16,7 +16,7 @@ type avatar struct {
 	index     int
 }
 
-func readAvatar(data []byte) (*avatar, error) {
+func ReadAvatar(data []byte) (*Avatar, error) {
 	cfg, format, err := dimensions(data, 512*512)
 	if err != nil {
 		return nil, err
@@ -24,7 +24,7 @@ func readAvatar(data []byte) (*avatar, error) {
 
 	if format != "gif" {
 		img, _, err := image.Decode(bytes.NewReader(data))
-		return &avatar{still: img}, err
+		return &Avatar{still: img}, err
 	}
 
 	if !boundedGIF(data, min(300, 24_000_000/(cfg.Width*cfg.Height))) {
@@ -36,7 +36,7 @@ func readAvatar(data []byte) (*avatar, error) {
 		return nil, err
 	}
 
-	a := &avatar{
+	a := &Avatar{
 		animation: animation,
 		canvas:    image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height)),
 	}
@@ -88,7 +88,7 @@ func boundedGIF(data []byte, limit int) bool {
 	return false
 }
 
-func (a *avatar) paint() {
+func (a *Avatar) paint() {
 	frame := a.animation.Image[a.index]
 
 	if a.animation.Disposal[a.index] == gif.DisposalPrevious {
@@ -101,7 +101,23 @@ func (a *avatar) paint() {
 	draw.Draw(a.canvas, frame.Bounds(), frame, frame.Rect.Min, draw.Over)
 }
 
-func (a *avatar) current() image.Image {
+func (a *Avatar) FrameCount() int {
+	if a.animation == nil {
+		return 1
+	}
+
+	return len(a.animation.Image)
+}
+
+func (a *Avatar) Delay() int {
+	if a.animation == nil {
+		return 0
+	}
+
+	return a.animation.Delay[a.index]
+}
+
+func (a *Avatar) Current() image.Image {
 	if a.animation == nil {
 		return a.still
 	}
@@ -109,7 +125,7 @@ func (a *avatar) current() image.Image {
 	return a.canvas
 }
 
-func (a *avatar) advance() {
+func (a *Avatar) Advance() {
 	if a.animation == nil {
 		return
 	}

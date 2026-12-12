@@ -7,6 +7,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 
 	"venbotgo/config"
+	"venbotgo/utils"
 )
 
 func (r *Registry) addWolfram(cfg config.Config) {
@@ -26,7 +27,7 @@ func (r *Registry) addWolfram(cfg config.Config) {
 		Run: func(ctx context.Context, in Input) api.SendMessageData {
 			query := in.Values["query"]
 			if query == "" {
-				return text("What should I calculate?")
+				return utils.Text("What should I calculate?")
 			}
 
 			result := r.provider.Wolfram(ctx, cfg.Wolfram.AppID, query)
@@ -35,10 +36,10 @@ func (r *Registry) addWolfram(cfg config.Config) {
 				Embeds: []discord.Embed{
 					{
 						Author: &discord.EmbedAuthor{
-							Name: truncate(query, 256),
+							Name: utils.Truncate(query, 256),
 							Icon: "https://www.google.com/s2/favicons?domain=www.wolframalpha.com&sz=128",
 						},
-						Description: codeblock(truncate(result, 2000)),
+						Description: utils.CodeBlock(utils.Truncate(result, 2000)),
 					},
 				},
 			}

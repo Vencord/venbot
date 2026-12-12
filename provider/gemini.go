@@ -47,7 +47,12 @@ func geminiInput(p Prompt) geminiTurn {
 	return turn
 }
 
-func (c *Client) Gemini(ctx context.Context, cfg config.Config, models []string, input []Prompt) (string, string, error) {
+func (c *Client) Gemini(
+	ctx context.Context,
+	cfg config.Config,
+	models []string,
+	input []Prompt,
+) (string, string, error) {
 	var turns []geminiTurn
 	for _, p := range input {
 		turns = append(turns, geminiInput(p))
@@ -72,7 +77,12 @@ func (f geminiFeedback) Error() string {
 	return string(f)
 }
 
-func (c *Client) generate(ctx context.Context, cfg config.Config, model string, turns []geminiTurn) (string, error) {
+func (c *Client) generate(
+	ctx context.Context,
+	cfg config.Config,
+	model string,
+	turns []geminiTurn,
+) (string, error) {
 	endpoint := "https://generativelanguage.googleapis.com/v1beta/models/" + url.PathEscape(model) + ":generateContent"
 	headers := make(http.Header)
 	headers.Set("x-goog-api-key", cfg.Gemini.APIKey)

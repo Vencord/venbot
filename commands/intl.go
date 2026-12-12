@@ -9,6 +9,8 @@ import (
 	"github.com/cespare/xxhash/v2"
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/utils"
 )
 
 var intlKey = regexp.MustCompile("^[A-Z0-9_]+$")
@@ -23,7 +25,10 @@ func (r *Registry) addIntl() {
 
 		Options: discord.CommandOptions{
 			stringOption("key", "Localization key or hash", true),
-			&discord.BooleanOption{OptionName: "hash", Description: "Also hash unknown six-character strings"},
+			&discord.BooleanOption{
+				OptionName:  "hash",
+				Description: "Also hash unknown six-character strings",
+			},
 		},
 
 		Run: r.intl,
@@ -36,23 +41,24 @@ func (r *Registry) intl(ctx context.Context, in Input) api.SendMessageData {
 		return api.SendMessageData{}
 	}
 	if key == "" {
-		return text("Give me an Intl key or hash.")
+		return utils.Text("Give me an Intl key or hash.")
 	}
 
 	value, err := r.provider.Lookup(ctx, key)
 	if value != "" {
-		return text(value)
+		return utils.Text(value)
 	}
 
-	if length(key) != 6 || intlKey.MatchString(key) || in.Alias == "hash" || in.Values["hash"] == "true" {
+	forceHash := in.Alias == "hash" || in.Values["hash"] == "true"
+	if utils.UTF16Len(key) != 6 || intlKey.MatchString(key) || forceHash {
 		var digest [8]byte
 		binary.LittleEndian.PutUint64(digest[:], xxhash.Sum64String(key))
-		return text(base64.RawStdEncoding.EncodeToString(digest[:])[:6])
+		return utils.Text(base64.RawStdEncoding.EncodeToString(digest[:])[:6])
 	}
 
 	if err != nil {
-		return text("The Intl mapping is unavailable. Try again later.")
+		return utils.Text("The Intl mapping is unavailable. Try again later.")
 	}
 
-	return text("Nothing found :(")
+	return utils.Text("Nothing found :(")
 }

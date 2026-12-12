@@ -1,4 +1,4 @@
-package media
+package utils
 
 import (
 	"bytes"
@@ -25,12 +25,12 @@ func OCR(ctx context.Context, data []byte) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	src, err := decode(data)
+	src, err := DecodeImage(data)
 	if err != nil {
 		return "", err
 	}
 
-	clean, err := encodePNG(src)
+	clean, err := EncodePNG(src)
 	if err != nil {
 		return "", err
 	}

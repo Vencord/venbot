@@ -10,6 +10,8 @@ import (
 	"github.com/clipperhouse/uax29/v2/graphemes"
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/utils"
 )
 
 var mention = regexp.MustCompile(`^<@!?([0-9]{17,20})>$`)
@@ -40,12 +42,12 @@ func (r *Registry) cook(ctx context.Context, in Input) api.SendMessageData {
 
 				select {
 				case <-ctx.Done():
-					return text("Cooking cancelled.")
+					return utils.Text("Cooking cancelled.")
 				case <-time.After(time.Duration(1000+rand.IntN(4001)) * time.Millisecond):
 				}
 			}
 
-			return text(fmt.Sprintf("🧑‍🍳 Finished cooking <@%s>! 🍽️", match[1]))
+			return utils.Text(fmt.Sprintf("🧑‍🍳 Finished cooking <@%s>! 🍽️", match[1]))
 		}
 
 		parts := graphemes.FromString(first)
@@ -58,15 +60,15 @@ func (r *Registry) cook(ctx context.Context, in Input) api.SendMessageData {
 	}
 
 	if first == "" || second == "" {
-		return missingInput(in, "Give me two emoji to cook.")
+		return in.missingInput("Give me two emoji to cook.")
 	}
 
 	image, err := r.provider.Cook(ctx, first, second)
 	if err != nil {
-		return text("The kitchen is closed right now. Try again later.")
+		return utils.Text("The kitchen is closed right now. Try again later.")
 	}
 	if image == "" {
-		return text("🧑‍🍳 No recipe found 🫨")
+		return utils.Text("🧑‍🍳 No recipe found 🫨")
 	}
 
 	return api.SendMessageData{

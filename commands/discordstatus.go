@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/diamondburned/arikawa/v3/api"
-	"golang.org/x/text/cases"
-	lang "golang.org/x/text/language"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addDiscordStatus() {
@@ -24,10 +24,9 @@ func (r *Registry) addDiscordStatus() {
 func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 	systems, incidents := r.provider.Status(ctx)
 	if systems == nil || incidents == nil {
-		return text("Can't get discord status at the moment :c")
+		return utils.Text("Can't get discord status at the moment :c")
 	}
 
-	title := cases.Title(lang.English)
 	var problems []string
 	for _, system := range systems {
 		if system.Status == "operational" {
@@ -44,17 +43,17 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 			icon = "🔴"
 		}
 
-		state := title.String(strings.ReplaceAll(system.Status, "_", " "))
-		problems = append(problems, fmt.Sprintf("### %s %s: %s", inlineCode(icon), system.Name, state))
+		state := utils.ToTitleCase(strings.ReplaceAll(system.Status, "_", " "))
+		problems = append(problems, fmt.Sprintf("### %s %s: %s", utils.InlineCode(icon), system.Name, state))
 	}
 
 	summary := strings.Join(problems, "\n")
 	if summary == "" {
-		summary = "### " + inlineCode("🟢") + " All Systems Operational"
+		summary = "### " + utils.InlineCode("🟢") + " All Systems Operational"
 	}
 
 	header := "## " + r.Emoji["discord_logo"].String() + " [Discord Status](https://discordstatus.com)"
-	first := panel(header, truncate(summary, 1500))
+	first := utils.Panel(header, utils.Truncate(summary, 1500))
 
 	for _, incident := range incidents {
 		if incident.Status == "resolved" {
@@ -74,7 +73,7 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 		var body strings.Builder
 		fmt.Fprintf(
 			&body, "### %s [%s](https://discordstatus.com/incidents/%s)",
-			inlineCode(icon), incident.Name, incident.ID,
+			utils.InlineCode(icon), incident.Name, incident.ID,
 		)
 
 		body.WriteByte('\n')
@@ -85,12 +84,12 @@ func (r *Registry) status(ctx context.Context, _ Input) api.SendMessageData {
 
 			fmt.Fprintf(
 				&body, "<t:%d:R> **%s** - %s",
-				update.Created.Unix(), title.String(update.Status), update.Body,
+				update.Created.Unix(), utils.ToTitleCase(update.Status), update.Body,
 			)
 		}
 
-		return components(first, panel("## Incidents", truncate(body.String(), 2300)))
+		return utils.Components(first, utils.Panel("## Incidents", utils.Truncate(body.String(), 2300)))
 	}
 
-	return components(first)
+	return utils.Components(first)
 }

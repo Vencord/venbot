@@ -3,7 +3,6 @@ package bot
 import (
 	"context"
 	"crypto/sha256"
-	"errors"
 	"io"
 	"regexp"
 	"strings"
@@ -13,11 +12,13 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/gateway"
-	"github.com/diamondburned/arikawa/v3/utils/httputil"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
 	"venbotgo/commands"
+	"venbotgo/utils"
 )
+
+var userNumber = regexp.MustCompile(`[0-9]{17,20}`)
 
 type reply struct {
 	id      discord.MessageID
@@ -259,9 +260,12 @@ func (b *bot) writeReply(
 	return sent
 }
 
-var userNumber = regexp.MustCompile(`[0-9]{17,20}`)
-
-func (b *bot) resolve(ctx context.Context, msg *discord.Message, sender discord.GuildUser, value string) *discord.GuildUser {
+func (b *bot) resolve(
+	ctx context.Context,
+	msg *discord.Message,
+	sender discord.GuildUser,
+	value string,
+) *discord.GuildUser {
 	id, _ := discord.ParseSnowflake(userNumber.FindString(value))
 	matches := func(user discord.User) bool {
 		return user.ID == discord.UserID(id) || user.Username == value
@@ -311,14 +315,14 @@ func (b *bot) resolve(ctx context.Context, msg *discord.Message, sender discord.
 	return &discord.GuildUser{User: *user}
 }
 
-func missing(err error) bool {
-	problem, ok := errors.AsType[*httputil.HTTPError](err)
-	return ok && problem.Status == 404
-}
-
-func sendReply(client *api.Client, msg *discord.Message, previous reply, out api.SendMessageData) (*discord.Message, error) {
+func sendReply(
+	client *api.Client,
+	msg *discord.Message,
+	previous reply,
+	out api.SendMessageData,
+) (*discord.Message, error) {
 	if out.AllowedMentions == nil {
-		out.AllowedMentions = noMentions()
+		out.AllowedMentions = utils.NoMentions()
 	}
 
 	rewind := func() {
@@ -333,7 +337,7 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 		// Discord cannot remove the V2 flag once set.
 		if previous.v2 && out.Flags&discord.IsComponentsV2 == 0 {
 			err := client.DeleteMessage(msg.ChannelID, previous.id, "")
-			if err != nil && !missing(err) {
+			if err != nil && !utils.IsNotFound(err) {
 				return nil, err
 			}
 		} else {
@@ -351,7 +355,7 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 			}
 
 			sent, err := client.EditMessageComplex(msg.ChannelID, previous.id, edit)
-			if !missing(err) {
+			if !utils.IsNotFound(err) {
 				return sent, err
 			}
 
@@ -363,7 +367,7 @@ func sendReply(client *api.Client, msg *discord.Message, previous reply, out api
 		out.Reference = &discord.MessageReference{MessageID: msg.ID}
 	}
 	sent, err := client.SendMessageComplex(msg.ChannelID, out)
-	if missing(err) {
+	if utils.IsNotFound(err) {
 		rewind()
 		out.Reference = nil
 		return client.SendMessageComplex(msg.ChannelID, out)
@@ -410,7 +414,7 @@ func (b *bot) reaction(ctx context.Context, event *gateway.MessageReactionAddEve
 	}
 
 	err := client.DeleteMessage(event.ChannelID, event.MessageID, "")
-	if err == nil || missing(err) {
+	if err == nil || utils.IsNotFound(err) {
 		b.help.remove(event.MessageID)
 
 		b.state.Lock()

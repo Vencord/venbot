@@ -9,6 +9,8 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addRoll() {
@@ -41,11 +43,11 @@ func roll(_ context.Context, in Input) api.SendMessageData {
 		sides = "6"
 	}
 
-	limit := number(sides)
+	limit := utils.ParseNumber(sides)
 	if math.IsNaN(limit) || limit < 1 {
-		return text("That's no valid die!")
+		return utils.Text("That's no valid die!")
 	}
 
 	choice := math.Floor(1 + rand.Float64()*limit)
-	return text("🎲 " + strconv.FormatFloat(choice, 'f', -1, 64))
+	return utils.Text("🎲 " + strconv.FormatFloat(choice, 'f', -1, 64))
 }

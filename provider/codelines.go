@@ -13,14 +13,15 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"venbotgo/utils"
 )
 
 var (
-	lineURL       = regexp.MustCompile(`(?i)https?://[^\s<>|#]+(?:#L(\d+)(?:-L?(\d+))?)?`)
-	githubFile    = regexp.MustCompile(`^(/[^/]+/[^/]+)/blob/([^/]+)/(.+)$`)
-	gitlabFile    = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+/-)/blob/([^/]+)/(.+)$`)
-	giteaFile     = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+)/src/((?:branch|tag|commit)/[^/]+)/(.+)$`)
-	spoilerMarker = regexp.MustCompile(`\|\|`)
+	lineURL    = regexp.MustCompile(`(?i)https?://[^\s<>|#]+(?:#L(\d+)(?:-L?(\d+))?)?`)
+	githubFile = regexp.MustCompile(`^(/[^/]+/[^/]+)/blob/([^/]+)/(.+)$`)
+	gitlabFile = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+/-)/blob/([^/]+)/(.+)$`)
+	giteaFile  = regexp.MustCompile(`^(/(?:[^/]+/)+?[^/]+)/src/((?:branch|tag|commit)/[^/]+)/(.+)$`)
 )
 
 type CodeSnippet struct {
@@ -78,26 +79,6 @@ func rawFile(u *url.URL) (raw, path string) {
 	return raw, path
 }
 
-func inSpoiler(input string, pos int) bool {
-	start := -1
-	for _, marker := range spoilerMarker.FindAllStringIndex(input, -1) {
-		i := marker[0]
-		if i > 0 && input[i-1] == '\\' {
-			continue
-		}
-
-		if start == -1 {
-			start = i
-		} else if start < pos && pos < i {
-			return true
-		} else {
-			start = -1
-		}
-	}
-
-	return false
-}
-
 func findLineLinks(input string, allowFiles bool) []lineLink {
 	var links []lineLink
 	seen := make(map[string]bool)
@@ -149,7 +130,7 @@ func findLineLinks(input string, allowFiles bool) []lineLink {
 			path:    path,
 			start:   start,
 			end:     end,
-			spoiler: inSpoiler(input, pos),
+			spoiler: utils.InSpoiler(input, pos),
 		})
 		if len(links) == 3 {
 			break

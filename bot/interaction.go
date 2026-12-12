@@ -9,6 +9,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 
 	"venbotgo/commands"
+	"venbotgo/utils"
 )
 
 func (b *bot) interaction(ctx context.Context, e *discord.InteractionEvent) {
@@ -147,7 +148,7 @@ func privateResponse(content string) *api.InteractionResponseData {
 	return &api.InteractionResponseData{
 		Content:         option.NewNullableString(content),
 		Flags:           discord.EphemeralMessage,
-		AllowedMentions: noMentions(),
+		AllowedMentions: utils.NoMentions(),
 	}
 }
 
@@ -184,10 +185,14 @@ func (b *bot) sayResponse(
 	}
 }
 
-func (b *bot) editInteraction(ctx context.Context, e *discord.InteractionEvent, out api.SendMessageData) (*discord.Message, error) {
+func (b *bot) editInteraction(
+	ctx context.Context,
+	e *discord.InteractionEvent,
+	out api.SendMessageData,
+) (*discord.Message, error) {
 	edit := api.EditInteractionResponseData{
 		Flags:           out.Flags,
-		AllowedMentions: noMentions(),
+		AllowedMentions: utils.NoMentions(),
 		Files:           out.Files,
 	}
 

@@ -7,6 +7,8 @@ import (
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addTranslate() {
@@ -76,7 +78,7 @@ func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData 
 		value = in.Quote.Content
 	}
 	if value == "" {
-		return missingInput(in, "The selected message has no content to translate.")
+		return in.missingInput("The selected message has no content to translate.")
 	}
 
 	from, to := in.Values["from"], in.Values["to"]
@@ -89,27 +91,27 @@ func (r *Registry) translate(ctx context.Context, in Input) api.SendMessageData 
 
 	source, target := findLanguage(from), findLanguage(to)
 	if source.code == "" || target.code == "" {
-		return text("Choose a supported language from the suggestions.")
+		return utils.Text("Choose a supported language from the suggestions.")
 	}
 
 	result, err := r.provider.Translate(ctx, value, source.code, target.code)
 	if err != nil {
-		return text("Couldn't translate that right now. Try again later.")
+		return utils.Text("Couldn't translate that right now. Try again later.")
 	}
 
 	detected := findLanguage(result.Source)
 	footer := fmt.Sprintf(
 		"-# %s %s -> %s",
 		r.Emoji["google_translate"].String(),
-		inlineCode(" "+detected.flag+" "+detected.name+" "),
-		inlineCode(" "+target.flag+" "+target.name+" "),
+		utils.InlineCode(" "+detected.flag+" "+detected.name+" "),
+		utils.InlineCode(" "+target.flag+" "+target.name+" "),
 	)
 
-	if length(result.Text)+length(footer) > 4000 {
-		out := file("translation.txt", []byte(result.Text))
+	if utils.UTF16Len(result.Text)+utils.UTF16Len(footer) > 4000 {
+		out := utils.File("translation.txt", []byte(result.Text))
 		out.Content = footer
 		return out
 	}
 
-	return components(panel(result.Text, footer))
+	return utils.Components(utils.Panel(result.Text, footer))
 }

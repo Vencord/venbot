@@ -3,9 +3,7 @@ package commands
 import (
 	"cmp"
 	"context"
-	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +12,7 @@ import (
 
 	"venbotgo/config"
 	"venbotgo/provider"
+	"venbotgo/utils"
 )
 
 type Input struct {
@@ -78,6 +77,15 @@ func (in Input) Invocation() string {
 	return in.Prefix + in.Alias
 }
 
+func (in Input) missingInput(fallback string) api.SendMessageData {
+	if in.React == nil {
+		return utils.Text(fallback)
+	}
+
+	in.React("❓")
+	return api.SendMessageData{}
+}
+
 func (c *Command) Allows(id discord.UserID) bool {
 	return c.Users == nil || slices.Contains(c.Users, id)
 }
@@ -101,29 +109,6 @@ func (c *Command) PrefixValues(raw string) map[string]string {
 	}
 
 	return values
-}
-
-// Prefix arguments used JavaScript Number, including decimal leading zeros and explicit bases.
-func number(raw string) float64 {
-	if strings.ContainsRune(raw, '_') {
-		return math.NaN()
-	}
-
-	if len(raw) > 2 && raw[0] == '0' && strings.ContainsRune("xXoObB", rune(raw[1])) {
-		n, err := strconv.ParseUint(raw, 0, 64)
-		if err != nil {
-			return math.NaN()
-		}
-
-		return float64(n)
-	}
-
-	n, err := strconv.ParseFloat(raw, 64)
-	if err != nil || math.IsInf(n, 0) {
-		return math.NaN()
-	}
-
-	return n
 }
 
 func New(cfg config.Config) *Registry {

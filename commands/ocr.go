@@ -8,7 +8,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 
-	"venbotgo/media"
+	"venbotgo/utils"
 )
 
 func (r *Registry) addOCR() {
@@ -43,7 +43,7 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 		files = append(files, in.Quote.Attachments...)
 	}
 	if len(files) == 0 {
-		return text("No attachments found.")
+		return utils.Text("No attachments found.")
 	}
 
 	for _, file := range files {
@@ -51,21 +51,21 @@ func (r *Registry) ocr(ctx context.Context, in Input) api.SendMessageData {
 			continue
 		}
 		if file.Size > 8<<20 {
-			return text("Please use an image under 8 MiB.")
+			return utils.Text("Please use an image under 8 MiB.")
 		}
 
 		data, err := r.provider.Download(ctx, string(file.URL), 8<<20)
 		if err != nil {
-			return text("Couldn't download that image.")
+			return utils.Text("Couldn't download that image.")
 		}
 
-		result, err := media.OCR(ctx, data)
+		result, err := utils.OCR(ctx, data)
 		if err != nil {
-			return text("Couldn't read that image. Try a smaller PNG or JPEG.")
+			return utils.Text("Couldn't read that image. Try a smaller PNG or JPEG.")
 		}
 
-		return text("## Extracted text\n" + codeblock(result))
+		return utils.Text("## Extracted text\n" + utils.CodeBlock(result))
 	}
 
-	return text("Attach an image or reply to one.")
+	return utils.Text("Attach an image or reply to one.")
 }

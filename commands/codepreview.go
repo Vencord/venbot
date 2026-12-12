@@ -11,13 +11,12 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 
 	"venbotgo/provider"
+	"venbotgo/utils"
 )
 
 var (
 	previewTooLong = errors.New("That preview is too long. Try fewer lines or links.")
 	codeLanguage   = regexp.MustCompile(`^\w+$`)
-	linkEscapes    = strings.NewReplacer("(", "%28", ")", "%29", "\\", "%5C")
-	pathMarkup     = regexp.MustCompile(`[\\*_~|<>\[\]\x60]`)
 )
 
 func (r *Registry) addCodePreview() {
@@ -39,7 +38,7 @@ func (r *Registry) addCodePreview() {
 func (r *Registry) manualCodePreview(ctx context.Context, in Input) api.SendMessageData {
 	files := r.provider.CodeLines(ctx, in.Values["links"], true)
 	if len(files) == 0 {
-		return text("Couldn't preview any files. Use public file links, optionally ending in #L5 or #L5-L10.")
+		return utils.Text("Couldn't preview any files. Use public file links, optionally ending in #L5 or #L5-L10.")
 	}
 
 	var out api.SendMessageData
@@ -53,7 +52,7 @@ func (r *Registry) manualCodePreview(ctx context.Context, in Input) api.SendMess
 			name = api.AttachmentSpoilerPrefix + name
 		}
 
-		out.Files = append(out.Files, attachment(name, result.WholeFile))
+		out.Files = append(out.Files, utils.Attachment(name, result.WholeFile))
 	}
 
 	content, err := formatSnippets(files)
@@ -76,15 +75,15 @@ func formatSnippets(files []provider.CodeSnippet) (string, error) {
 			preview.WriteString("\n\n")
 		}
 
-		file.Content = stripIndent(file.Content)
-		if length(file.Content) > 2000 {
+		file.Content = utils.StripIndent(file.Content)
+		if utils.UTF16Len(file.Content) > 2000 {
 			return "", previewTooLong
 		}
 
 		preview.WriteString(formatSnippet(file))
 	}
 
-	if length(preview.String()) > 2000 {
+	if utils.UTF16Len(preview.String()) > 2000 {
 		return "", previewTooLong
 	}
 
@@ -92,9 +91,7 @@ func formatSnippets(files []provider.CodeSnippet) (string, error) {
 }
 
 func formatSnippet(file provider.CodeSnippet) string {
-	label := strings.Join(strings.Fields(file.Path), " ")
-	label = pathMarkup.ReplaceAllString(label, `\$0`)
-	snippet := "**[" + label + "](<" + linkEscapes.Replace(file.SourceURL) + ">)**"
+	snippet := "**" + utils.MaskedLink(file.Path, file.SourceURL) + "**"
 
 	if file.WholeFile == nil {
 		name := path.Base(file.Path)
@@ -103,43 +100,12 @@ func formatSnippet(file provider.CodeSnippet) string {
 			language = ""
 		}
 
-		snippet += "\n" + languageBlock(file.Content, language)
+		snippet += "\n" + utils.LanguageBlock(file.Content, language)
 	}
 
 	if !file.Spoiler {
 		return snippet
 	}
 
-	for strings.Contains(snippet, "||") {
-		snippet = strings.ReplaceAll(snippet, "||", "|\u200b|")
-	}
-
-	return "||" + snippet + "||"
-}
-
-func stripIndent(content string) string {
-	indent := len(content)
-	for line := range strings.Lines(content) {
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-
-		width := len(line) - len(strings.TrimLeft(line, " \t"))
-		if width == 0 {
-			return strings.TrimSpace(content)
-		}
-
-		indent = min(indent, width)
-	}
-
-	var out strings.Builder
-	for line := range strings.Lines(content) {
-		if len(line) >= indent && strings.Trim(line[:indent], " \t") == "" {
-			line = line[indent:]
-		}
-
-		out.WriteString(line)
-	}
-
-	return strings.TrimSpace(out.String())
+	return utils.Spoiler(snippet)
 }

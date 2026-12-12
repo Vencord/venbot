@@ -7,6 +7,8 @@ import (
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
+
+	"venbotgo/utils"
 )
 
 func (r *Registry) addCoinflip() {
@@ -42,12 +44,12 @@ func coinflip(_ context.Context, in Input) api.SendMessageData {
 	bet := strings.ToLower(in.Values["bet"])
 	switch {
 	case bet == "":
-		return text(reply)
+		return utils.Text(reply)
 	case strings.HasPrefix(strings.ToLower(result), bet):
-		return text(reply + " You won")
+		return utils.Text(reply + " You won")
 	case strings.HasPrefix("heads", bet) || strings.HasPrefix("tails", bet):
-		return text(reply + " You lost")
+		return utils.Text(reply + " You lost")
 	default:
-		return text("What's a " + codeblock(bet))
+		return utils.Text("What's a " + utils.CodeBlock(bet))
 	}
 }
