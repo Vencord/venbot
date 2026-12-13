@@ -13,24 +13,40 @@ const scamTerms = [
     "casino",
     "rakeback",
     "withdraw",
+    "withdrawal",
     "bitcoin",
     "cryptocurrency",
     "usdt",
-    "promo code",
     "deposit",
     "mrbeast",
     "prize",
-    "funds"
+    "funds",
+    "bonus",
+    "reward",
+    "claim",
+    "promo",
+    "bet",
+    "exclusive"
 ];
-const re = new RegExp(scamTerms.map(term => `\\b${term}\\b`).join("|"), "ig");
+const scamTermPattern = new RegExp(`\\b(?:${scamTerms.join("|")})\\b`, "g");
 
 const currentlySoftBanning = new Set<string>();
 
 export async function ocrModerate(msg: Message<AnyTextableGuildChannel>, attachments: OcrResult[]): Promise<boolean> {
     if (!msg.member || REGULAR_ROLES.some(role => msg.member.roles.includes(role))) return false;
 
-    const isScam = attachments.some(att => re.test(att.text));
-    if (!isScam) return false;
+    const fileData = attachments.map(({ fileContents, text }, i) => ({
+        file: {
+            contents: fileContents,
+            name: `image${i + 1}.png`
+        },
+        matchedKeywords: [...new Set(text.toLowerCase().match(scamTermPattern))]
+    }));
+
+    const uniqueKeywords = new Set(fileData.flatMap(file => file.matchedKeywords));
+    if (uniqueKeywords.size < 3) {
+        return false;
+    }
 
     silently(msg.delete("Scam message"));
 
@@ -38,21 +54,13 @@ export async function ocrModerate(msg: Message<AnyTextableGuildChannel>, attachm
     currentlySoftBanning.add(msg.member.id);
     setTimeout(() => currentlySoftBanning.delete(msg.member.id), 10 * Millis.SECOND);
 
-    const fileData = attachments.map((a, i) => ({
-        file: {
-            contents: a.fileContents,
-            name: `image${i + 1}.png`
-        },
-        matchedKeywords: a.text.match(re)
-    }));
-
     const files = fileData.map(({ file }) => file);
     const renderMediaGallery = (useSpoiler: boolean) => (
         <MediaGallery>
             {fileData.map(({ file, matchedKeywords }) => (
                 <MediaGalleryItem
                     url={`attachment://${file.name}`}
-                    description={`Matched Keywords: ${matchedKeywords?.join(", ") ?? "None"}`}
+                    description={`Matched Keywords: ${matchedKeywords.join(", ") || "None"}`}
                     spoiler={useSpoiler}
                 />
             ))}
