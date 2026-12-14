@@ -21,6 +21,7 @@
 </script>
 
 <svelte:head>
+    <link rel="icon" href={mascot} />
     <title>{isHome ? "Venbot" : `${pageTitle} | Venbot`}</title>
 </svelte:head>
 

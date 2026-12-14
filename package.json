@@ -3,8 +3,12 @@
     "version": "1.0.0",
     "description": "Discord Bot for the Vencord server",
     "main": "dist/index.js",
+    "imports": {
+        "#frontend-dev": "./packages/frontend/dev.ts"
+    },
     "scripts": {
         "start": "pnpm sql:up & pnpm build && node --enable-source-maps . VENBOT",
+        "dev": "pnpm sql:up && node scripts/build.mjs && VENBOT_VITE=1 node --enable-source-maps . VENBOT",
         "build": "node scripts/build.mjs && pnpm --filter @venbot/frontend build",
         "test": "pnpm fmt:check && pnpm lint && pnpm test:types",
         "test:types": "pnpm generate-types && tsc --noEmit && pnpm --filter @venbot/frontend check",

@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { makeLazy } from "~/util/lazy";
 
 const directory = "dist/frontend";
-const getIndex = makeLazy(() => readFile(join(directory, "index.html"), "utf8"));
+let getIndex = makeLazy(() => readFile(join(directory, "index.html"), "utf8"));
 
 const contentTypes = {
     ".js": "application/javascript",
@@ -36,6 +36,12 @@ export async function registerFrontend(server: FastifyInstance) {
     }
 
     server.get("/source", (_req, reply) => reply.redirect(gitRemote));
+
+    if (process.env.VENBOT_VITE) {
+        const { registerVite } = await import("#frontend-dev");
+        getIndex = await registerVite(server);
+        return;
+    }
 
     for (const name of await readdir(join(directory, "assets"))) {
         const contentType = contentTypes[extname(name)];
