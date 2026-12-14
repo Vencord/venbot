@@ -3,7 +3,7 @@ import { User } from "oceanic.js";
 import { CommandContext, defineCommand } from "~/Commands";
 import Config from "~/config";
 import { ExpressionFormatType, ExpressionType, ExpressionUsageType } from "~/db";
-import { topExpressions } from "~/db/leaderboards";
+import { filterServerExpressions, topExpressions } from "~/db/leaderboards";
 import { getHomeGuild } from "~/util/discord";
 import { Paginator } from "~/util/Paginator";
 import { resolveUser } from "~/util/resolvers";
@@ -72,6 +72,9 @@ async function createTop(
             url.pathname = expressionType === ExpressionType.STICKER ? "/stickers" : "/emojis";
         }
         if (user) url.searchParams.set("user", user.id);
+        if (noDeleted && expressionType === ExpressionType.EMOJI) {
+            url.searchParams.set("serverOnly", "true");
+        }
 
         return reply(url.href);
     }
@@ -83,7 +86,7 @@ async function createTop(
     if (noDeleted && msg.guild) {
         const expressions = expressionType === ExpressionType.EMOJI ? msg.guild.emojis : msg.guild.stickers;
 
-        stats = stats.filter(s => expressions.has(s.id));
+        stats = filterServerExpressions(stats, expressions);
     }
 
     if (!stats.length) return reply(`No ${name}s have been tracked yet! D:`);

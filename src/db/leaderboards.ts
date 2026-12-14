@@ -44,6 +44,15 @@ export function topExpressions(expressionType: ExpressionType, usageType: Expres
     return query;
 }
 
+export function filterServerExpressions<T extends { id: string; count: number }>(
+    rows: T[],
+    available: { has(id: string): boolean }
+) {
+    const filtered = rows.filter(row => available.has(row.id));
+    const totalCount = filtered.reduce((total, row) => total + row.count, 0);
+    return filtered.map(row => ({ ...row, totalCount }));
+}
+
 export function topExpressionUsers(expressionType: ExpressionType, usageType: ExpressionUsageType, id: string) {
     return db
         .selectFrom("expressionUses")

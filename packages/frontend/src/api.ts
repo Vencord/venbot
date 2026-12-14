@@ -20,13 +20,22 @@ export const getBot = () => get<ReturnType<typeof getBotStats>>("bot");
 export const getXp = (page: number) => get<XpLeaderboard>(`xp?page=${page}`);
 export const getMember = (id: string) => get<MemberProfile>(`members/${encodeURIComponent(id)}`);
 
-export function getExpressions(board: ExpressionBoard, page: number, user: string | null, query: string) {
+export function getExpressions(
+    board: ExpressionBoard,
+    page: number,
+    user: string | null,
+    query: string,
+    serverOnly: boolean
+) {
     const params = new URLSearchParams({ page: String(page) });
     if (query) {
         params.set("q", query);
     }
     if (user) {
         params.set("user", user);
+    }
+    if (serverOnly) {
+        params.set("serverOnly", "true");
     }
     return get<ExpressionLeaderboard>(`expressions/${board}?${params}`);
 }

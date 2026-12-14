@@ -6,7 +6,13 @@ import type { Member, User } from "oceanic.js";
 
 import { ASSET_DIR, Millis } from "~/constants";
 import { db, ExpressionType, ExpressionUsageType } from "~/db";
-import { getXpLeaders, getXpTotals, topExpressions, topExpressionUsers } from "~/db/leaderboards";
+import {
+    filterServerExpressions,
+    getXpLeaders,
+    getXpTotals,
+    topExpressions,
+    topExpressionUsers
+} from "~/db/leaderboards";
 import { getLevelForXp, getXpForLevel, getXpForUser } from "~/modules/xp";
 import { getBotStats } from "~/util/botStats";
 import { Deduper } from "~/util/Deduper";
@@ -153,10 +159,22 @@ async function memberProfile(id: string) {
     };
 }
 
-async function expressionLeaderboard(board: ExpressionBoard, page: number, userId?: string, search = "") {
+interface ExpressionQuery {
+    page: number;
+    user?: string;
+    q?: string;
+    serverOnly?: boolean;
+}
+
+async function expressionLeaderboard(board: ExpressionBoard, { page, user, q = "", serverOnly }: ExpressionQuery) {
     const [type, usage] = expressionBoards[board];
-    const ranked = userId ? await topExpressions(type, usage, userId).execute() : await serverExpressions[board]();
-    const term = search.trim().toLowerCase();
+    let ranked = user ? await topExpressions(type, usage, user).execute() : await serverExpressions[board]();
+    if (serverOnly && type === ExpressionType.EMOJI) {
+        const guild = getHomeGuild();
+        ranked = guild && !guild.unavailable ? filterServerExpressions(ranked, guild.emojis) : [];
+    }
+
+    const term = q.trim().toLowerCase();
     const matches = term
         ? ranked.filter(
               row =>
@@ -220,18 +238,23 @@ export async function registerStats(server: FastifyInstance) {
         req => memberProfile(req.params.id)
     );
 
-    server.get<{ Params: { board: ExpressionBoard }; Querystring: { page: number; user?: string; q?: string } }>(
+    server.get<{ Params: { board: ExpressionBoard }; Querystring: ExpressionQuery }>(
         "/expressions/:board",
         {
             schema: {
                 params: boardParams,
                 querystring: {
                     type: "object",
-                    properties: { page: pageSchema, user: memberIdSchema, q: { type: "string", maxLength: 128 } }
+                    properties: {
+                        page: pageSchema,
+                        user: memberIdSchema,
+                        q: { type: "string", maxLength: 128 },
+                        serverOnly: { type: "boolean" }
+                    }
                 }
             }
         },
-        req => expressionLeaderboard(req.params.board, req.query.page, req.query.user, req.query.q)
+        req => expressionLeaderboard(req.params.board, req.query)
     );
 
     server.get<{ Params: { board: ExpressionBoard }; Querystring: { page: number; id: string } }>(
