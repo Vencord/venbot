@@ -5,7 +5,6 @@ RUN npm install -g pnpm
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY packages/frontend/package.json packages/frontend/package.json
-COPY patches patches
 COPY scripts scripts
 COPY src src
 COPY components-jsx components-jsx
