@@ -4,15 +4,17 @@ import { dirname } from "path";
 
 import { ignoreErrors } from "./functions";
 
-export function atomicWriteFileSync(filePath: string, data: string | Buffer) {
+export function atomicWriteFileSync(filePath: string, data: string | Buffer, mode?: number) {
     const suffix = createHash("sha1").update(String(process.pid)).update(String(randomUUID())).digest("hex");
 
     const tmpFileName = filePath + "." + suffix;
 
-    let mode = 0o644;
-    ignoreErrors(() => {
-        mode = statSync(filePath).mode;
-    });
+    if (mode === undefined) {
+        mode = 0o644;
+        ignoreErrors(() => {
+            mode = statSync(filePath).mode;
+        });
+    }
 
     let fd: number | null = null;
     let dfd: number | null = null;

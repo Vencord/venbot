@@ -7,7 +7,18 @@ import { run } from "~/util/functions";
 
 const StateFile = join(DATA_DIR, "botState.json");
 
+export interface AstraSession {
+    clientId: string;
+    subject: string;
+    accessToken: string;
+    refreshToken?: string;
+    expiresAt: number;
+}
+
 interface BotState {
+    astraHostId?: string;
+    astraSession?: AstraSession;
+
     stickies: Record<
         string,
         {
@@ -46,7 +57,7 @@ const savedState = run(() => {
 const state = { ...defaultState, ...savedState };
 
 function saveSettings() {
-    atomicWriteFileSync(StateFile, JSON.stringify(state, null, 4));
+    atomicWriteFileSync(StateFile, JSON.stringify(state, null, 4), 0o600);
 }
 
 function makeProxy(obj: Object) {
