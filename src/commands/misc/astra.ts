@@ -1,9 +1,10 @@
 import { defineCommand } from "~/Commands";
+import Config from "~/config";
 import { Millis } from "~/constants";
+import { expireAstraAccessToken, getAstraAccessToken, getAstraLoginUrl } from "~/http/astraAuth";
 import { silently } from "~/util/functions";
 import { truncateString } from "~/util/text";
 
-const accessToken = process.env.ASTRA_CHATGPT_ACCESS_TOKEN;
 const model = "gpt-6.3-astra";
 
 async function askAstra(prompt: string, token: string) {
@@ -27,6 +28,10 @@ async function askAstra(prompt: string, token: string) {
 
     if (!response.ok || !response.body) {
         await response.body?.cancel();
+        if (response.status === 401) {
+            expireAstraAccessToken(token);
+            return "ChatGPT rejected the access token. Run the command again to reconnect.";
+        }
         return `Astra request failed (HTTP ${response.status}). Check the ChatGPT access token and model access.`;
     }
 
@@ -64,12 +69,36 @@ defineCommand({
     name: "astra",
     description: "Test Astra using your ChatGPT plan",
     usage: "<prompt>",
-    enabled: !!accessToken,
+    enabled: Config.astra.enabled,
     ownerOnly: true,
     rawContent: true,
     async execute({ msg, prefix, reply }, prompt) {
-        if (!accessToken || msg.guildID) {
-            return;
+        let accessToken: string | undefined;
+        try {
+            accessToken = await getAstraAccessToken();
+        } catch {
+            return reply("Could not refresh ChatGPT sign-in. Try again in a moment.");
+        }
+
+        if (!accessToken) {
+            const url = getAstraLoginUrl();
+            if (!url) {
+                return reply("ChatGPT sign-in is already in progress. Try again once it completes.");
+            }
+
+            const link = `[Continue with ChatGPT](<${url}>) to use your ChatGPT plan, then run the Astra command again.`;
+            if (!msg.guildID) {
+                return reply(link);
+            }
+
+            try {
+                const dm = await msg.author.createDM();
+                await dm.createMessage({ content: link });
+            } catch {
+                return reply("I couldn't DM you. Run the Astra command in a DM to sign in.");
+            }
+
+            return reply("I sent you a private ChatGPT sign-in link.");
         }
 
         if (!prompt) {

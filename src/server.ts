@@ -2,6 +2,7 @@ import Fastify from "fastify";
 
 import Config from "./config";
 import { PROD } from "./constants";
+import { registerAstraAuth } from "./http/astraAuth";
 import { registerFrontend } from "./http/frontend";
 import { registerStats } from "./http/stats";
 
@@ -17,6 +18,10 @@ export const fastify = Fastify({
 });
 
 if (enabled) {
+    if (Config.astra.enabled) {
+        fastify.register(registerAstraAuth);
+    }
+
     fastify.register(registerFrontend);
     fastify.register(registerStats, { prefix: "/api" });
 

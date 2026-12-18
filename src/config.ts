@@ -122,6 +122,8 @@ const ConfigSchema = pipe(
             )
         }),
 
+        astra: optional(object({ enabled: boolean() }), { enabled: false }),
+
         githubLinking: enabledConfig({
             clientId: optionalString(),
             clientSecret: optionalString(),
@@ -157,6 +159,7 @@ const ConfigSchema = pipe(
             rewards: optional(record(string(), string()), {})
         })
     }),
+    check(input => !input.astra.enabled || input.httpServer.enabled, "Astra sign-in requires httpServer.enabled"),
     check(
         input => !(input.githubLinking.enabled || input.reporter.enabled) || !!input.httpServer.domain,
         "httpServer.domain is required when githubLinking or reporter is enabled"
