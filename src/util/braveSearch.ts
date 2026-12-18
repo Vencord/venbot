@@ -25,7 +25,7 @@ export const webSearchFunction = {
     }
 };
 
-export async function searchBrave(query: unknown) {
+export async function searchBrave(query: unknown, signal?: AbortSignal) {
     if (typeof query !== "string" || !query.trim() || query.length > 600) {
         return { error: "Invalid search query." };
     }
@@ -38,6 +38,7 @@ export async function searchBrave(query: unknown) {
         safesearch: "strict"
     }).toString();
 
+    const timeout = AbortSignal.timeout(5 * Millis.SECOND);
     try {
         const response = await doFetch(
             url,
@@ -47,7 +48,7 @@ export async function searchBrave(query: unknown) {
                     "X-Subscription-Token": apiKey
                 },
                 redirect: "error",
-                signal: AbortSignal.timeout(5 * Millis.SECOND)
+                signal: signal ? AbortSignal.any([signal, timeout]) : timeout
             },
             { retryCount: 0 }
         );
@@ -57,6 +58,7 @@ export async function searchBrave(query: unknown) {
 
         return { results: data.grounding?.generic ?? [] };
     } catch {
+        signal?.throwIfAborted();
         return { error: "Web search is currently unavailable." };
     }
 }
