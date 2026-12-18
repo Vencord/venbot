@@ -1,11 +1,88 @@
+import {
+    ButtonStyles,
+    ComponentTypes,
+    InteractionTypes,
+    MessageFlags,
+    TextInputStyles,
+    type CreateMessageOptions
+} from "oceanic.js";
+
 import { defineCommand } from "~/Commands";
-import Config from "~/config";
 import { Millis } from "~/constants";
-import { expireAstraAccessToken, getAstraAccessToken, getAstraLoginUrl } from "~/http/astraAuth";
+import { expireAstraAccessToken, finishAstraLogin, getAstraAccessToken, getAstraLoginUrl } from "~/http/astraAuth";
+import { handleComponentInteraction, handleInteraction } from "~/SlashCommands";
 import { silently } from "~/util/functions";
 import { truncateString } from "~/util/text";
 
 const model = "gpt-6.3-astra";
+const loginButtonId = "astra:login";
+const loginModalId = "astra:login:submit";
+const callbackFieldId = "callbackUrl";
+
+handleComponentInteraction({
+    customID: loginButtonId,
+    ownerOnly: true,
+    async handle(interaction) {
+        if (interaction.guildID) {
+            return;
+        }
+
+        await interaction.createModal({
+            title: "Complete ChatGPT sign-in",
+            customID: loginModalId,
+            components: [
+                {
+                    type: ComponentTypes.ACTION_ROW,
+                    components: [
+                        {
+                            type: ComponentTypes.TEXT_INPUT,
+                            label: "Full callback URL",
+                            customID: callbackFieldId,
+                            style: TextInputStyles.PARAGRAPH,
+                            required: true,
+                            maxLength: 4000
+                        }
+                    ]
+                }
+            ]
+        });
+    }
+});
+
+handleInteraction({
+    type: InteractionTypes.MODAL_SUBMIT,
+    isMatch: interaction => interaction.data.customID === loginModalId,
+    ownerOnly: true,
+    async handle(interaction) {
+        if (interaction.guildID) {
+            return;
+        }
+
+        await interaction.defer(MessageFlags.EPHEMERAL);
+        const callback = interaction.data.components.getTextInput(callbackFieldId) ?? "";
+        const result = await finishAstraLogin(callback);
+        await interaction.reply({ content: result.message, flags: MessageFlags.EPHEMERAL });
+    }
+});
+
+function loginMessage(url: string): CreateMessageOptions {
+    return {
+        content: `[Continue with ChatGPT](<${url}>) to use your ChatGPT plan. If the callback page doesn’t load, copy the full URL from the browser’s address bar, then paste it under **Submit callback URL**. Don’t post it as a chat message.`,
+        components: [
+            {
+                type: ComponentTypes.ACTION_ROW,
+                components: [
+                    {
+                        type: ComponentTypes.BUTTON,
+                        style: ButtonStyles.PRIMARY,
+                        label: "Submit callback URL",
+                        customID: loginButtonId
+                    }
+                ]
+            }
+        ]
+    };
+}
 
 async function askAstra(prompt: string, token: string) {
     const response = await fetch("https://api.openai.com/v1/responses", {
@@ -69,7 +146,6 @@ defineCommand({
     name: "astra",
     description: "Test Astra using your ChatGPT plan",
     usage: "<prompt>",
-    enabled: Config.astra.enabled,
     ownerOnly: true,
     rawContent: true,
     async execute({ msg, prefix, reply }, prompt) {
@@ -86,14 +162,14 @@ defineCommand({
                 return reply("ChatGPT sign-in is already in progress. Try again once it completes.");
             }
 
-            const link = `[Continue with ChatGPT](<${url}>) to use your ChatGPT plan, then run the Astra command again.`;
+            const message = loginMessage(url);
             if (!msg.guildID) {
-                return reply(link);
+                return reply(message);
             }
 
             try {
                 const dm = await msg.author.createDM();
-                await dm.createMessage({ content: link });
+                await dm.createMessage(message);
             } catch {
                 return reply("I couldn't DM you. Run the Astra command in a DM to sign in.");
             }

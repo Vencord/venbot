@@ -29,13 +29,6 @@ interface TokenResponse {
     scope: string;
 }
 
-interface CallbackQuery {
-    state?: string;
-    code?: string;
-    client_id?: string;
-    error?: string;
-}
-
 let attempt: LoginAttempt | undefined;
 let signingIn = false;
 let refresh: Promise<string | undefined> | undefined;
@@ -236,62 +229,80 @@ export function expireAstraAccessToken(token: string) {
     }
 }
 
+export async function finishAstraLogin(callbackUrl: string) {
+    const url = URL.parse(callbackUrl.trim());
+    if (
+        !url ||
+        url.origin !== redirectUri.origin ||
+        url.pathname !== redirectUri.pathname ||
+        url.username ||
+        url.password ||
+        url.hash
+    ) {
+        return { status: 400, message: "Paste the full callback URL from the browser’s address bar." };
+    }
+
+    const { searchParams } = url;
+    if (["state", "code", "client_id", "error"].some(key => searchParams.getAll(key).length > 1)) {
+        return { status: 400, message: "Invalid ChatGPT callback URL." };
+    }
+
+    const login = attempt;
+    if (!login || login.expiresAt <= Date.now() || searchParams.get("state") !== login.state) {
+        return { status: 400, message: "This sign-in link has expired or is invalid. Run the Astra command again." };
+    }
+
+    if (searchParams.has("error")) {
+        attempt = undefined;
+        return { status: 400, message: "Sign-in was not completed. Run the Astra command to try again." };
+    }
+
+    const code = searchParams.get("code");
+    const issuedClient = searchParams.get("client_id");
+    const clientId = login.clientId ?? issuedClient;
+    if (!code || !clientId || clientId === registrationClient || (issuedClient !== null && issuedClient !== clientId)) {
+        return { status: 400, message: "Invalid ChatGPT sign-in response. Paste the full callback URL." };
+    }
+
+    attempt = undefined;
+    signingIn = true;
+    try {
+        const tokens = await exchangeToken({
+            grant_type: "authorization_code",
+            client_id: clientId,
+            code,
+            code_verifier: login.verifier,
+            redirect_uri: redirectUri.href
+        });
+        if (!tokens?.id_token) {
+            return { status: 400, message: "ChatGPT did not complete sign-in. Run the Astra command again." };
+        }
+
+        const subject = await verifyIdentity(tokens.id_token, clientId, login.nonce);
+        if (login.subject && login.subject !== subject) {
+            return { status: 400, message: "Sign in with the same ChatGPT account as before." };
+        }
+
+        saveSession(clientId, subject, tokens);
+        return { status: 200, message: "ChatGPT is connected. Run the Astra command again." };
+    } catch {
+        return {
+            status: 400,
+            message: "Could not complete ChatGPT sign-in. Check that you granted ChatGPT plan usage and try again."
+        };
+    } finally {
+        signingIn = false;
+    }
+}
+
 export async function registerAstraAuth(server: FastifyInstance) {
-    server.get<{ Querystring: CallbackQuery }>(redirectUri.pathname, { logLevel: "silent" }, async (request, reply) => {
+    server.get(redirectUri.pathname, { logLevel: "silent" }, async (request, reply) => {
         reply.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").type("text/plain");
         if (request.headers.host !== redirectUri.host) {
             return reply.code(404).send("Not found");
         }
 
-        const { code, state, client_id: issuedClient, error } = request.query;
-        const login = attempt;
-        if (!login || login.expiresAt <= Date.now() || state !== login.state) {
-            return reply.code(400).send("This sign-in link has expired or is invalid. Run the Astra command again.");
-        }
-
-        attempt = undefined;
-        if (error) {
-            return reply.code(400).send("Sign-in was not completed. Run the Astra command to try again.");
-        }
-
-        const clientId = login.clientId ?? issuedClient;
-        if (
-            typeof code !== "string" ||
-            !code ||
-            typeof clientId !== "string" ||
-            !clientId ||
-            clientId === registrationClient ||
-            (issuedClient !== undefined && issuedClient !== clientId)
-        ) {
-            return reply.code(400).send("Invalid ChatGPT sign-in response. Run the Astra command again.");
-        }
-
-        signingIn = true;
-        try {
-            const tokens = await exchangeToken({
-                grant_type: "authorization_code",
-                client_id: clientId,
-                code,
-                code_verifier: login.verifier,
-                redirect_uri: redirectUri.href
-            });
-            if (!tokens?.id_token) {
-                return reply.code(400).send("ChatGPT did not complete sign-in. Run the Astra command again.");
-            }
-
-            const subject = await verifyIdentity(tokens.id_token, clientId, login.nonce);
-            if (login.subject && login.subject !== subject) {
-                return reply.code(400).send("Sign in with the same ChatGPT account as before.");
-            }
-
-            saveSession(clientId, subject, tokens);
-            return reply.send("ChatGPT is connected. You can close this tab and run the Astra command again.");
-        } catch {
-            return reply
-                .code(400)
-                .send("Could not complete ChatGPT sign-in. Check that you granted ChatGPT plan usage and try again.");
-        } finally {
-            signingIn = false;
-        }
+        const result = await finishAstraLogin(new URL(request.url, redirectUri.origin).href);
+        return reply.code(result.status).send(result.message);
     });
 }

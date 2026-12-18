@@ -170,10 +170,6 @@ enabled = true
 port = 8152
 domain = "http://localhost:8152"
 
-# Owner-only ChatGPT sign-in. Requires httpServer.enabled.
-[astra]
-enabled = false
-
 # link-github command which gives out contributor & donor roles
 [githubLinking]
 enabled = false

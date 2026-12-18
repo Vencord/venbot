@@ -18,10 +18,7 @@ export const fastify = Fastify({
 });
 
 if (enabled) {
-    if (Config.astra.enabled) {
-        fastify.register(registerAstraAuth);
-    }
-
+    fastify.register(registerAstraAuth);
     fastify.register(registerFrontend);
     fastify.register(registerStats, { prefix: "/api" });
 
