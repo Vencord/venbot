@@ -118,7 +118,7 @@ async function handleMessage(msg: Message, isEdit: boolean) {
             return silently(msg.createReaction(Emoji.Anger));
     }
 
-    const noRateLimit = msg.member?.permissions.has("MANAGE_MESSAGES");
+    const noRateLimit = msg.author.id === OwnerId || msg.member?.permissions.has("MANAGE_MESSAGES");
 
     if (!noRateLimit && cmd.rateLimits.getOrAdd(msg.author.id)) {
         silently(msg.createReaction("🛑"));
