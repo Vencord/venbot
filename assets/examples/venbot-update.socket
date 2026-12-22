@@ -1,0 +1,9 @@
+[Unit]
+Description=Venbot update requests
+
+[Socket]
+ListenStream=%h/venbot/data/update.sock
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes

@@ -1,0 +1,8 @@
+[Unit]
+Description=Build the latest Venbot image
+
+[Service]
+ExecStart=%h/venbot/scripts/container-update.sh
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=10min

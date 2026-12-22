@@ -1,7 +1,7 @@
 [Unit]
 Description=Venbot Discord bot
-Wants=network-online.target
-After=network-online.target
+Wants=network-online.target venbot-update.socket
+After=network-online.target venbot-update.socket
 
 [Container]
 Image=localhost/venbot:latest
@@ -26,8 +26,6 @@ PublishPort=127.0.0.1:8152:8152
 
 [Service]
 Restart=always
-ExecStartPre=%h/venbot/scripts/container-update.sh
-TimeoutStartSec=10min
 
 [Install]
 WantedBy=default.target

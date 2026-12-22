@@ -26,13 +26,20 @@ Prequisites: git, nodejs, pnpm
 
 ## Running in a container
 
-1. Build the image:
+1. Make sure `data/`, `config.toml` and the badge directory exist on the host.
+2. From the checkout, pull the latest commit and build the image:
     ```sh
-    podman build -t localhost/venbot .
+    scripts/container-update.sh
     ```
-2. Copy `assets/examples/venbot.container` to `~/.config/containers/systemd/venbot.container`. Tweak the volume paths if your checkout or badge directory are elsewhere.
-3. Make sure `data/`, `config.toml` and the badge directory exist on the host.
-4. Enable & Start the quadlet via `systemctl --user daemon-reload && systemctl --user enable --now venbot`
+3. Install the Quadlet and the updater units. Adjust the paths in all three files if your checkout is outside `~/venbot` or your badge directory is elsewhere.
+    ```sh
+    mkdir -p ~/.config/containers/systemd ~/.config/systemd/user
+    cp assets/examples/venbot.container ~/.config/containers/systemd/
+    cp assets/examples/venbot-update.socket assets/examples/venbot-update@.service ~/.config/systemd/user/
+    ```
+4. Run `systemctl --user daemon-reload && systemctl --user restart venbot`. The Quadlet starts the update socket automatically.
+
+If upgrading from the old `ExecStartPre` setup, follow steps 2-4 once, preserving any custom paths and port in your Quadlet.
 
 The image contains the bot and its assets. `data/` and `config.toml` are mounted from the host, as is `/var/www/badges.vencord.dev`
 (used by the badge command). The HTTP server port is published on localhost according to `httpServer.port` in `config.toml`
@@ -40,13 +47,11 @@ The image contains the bot and its assets. `data/` and `config.toml` are mounted
 
 ### Updating
 
-The quadlet runs `scripts/container-update.sh` before every start. It pulls the latest commit and rebuilds the image when
-the checkout changed (or when the image does not exist yet). This means the existing `v.update` flow keeps working: the bot
-exits, systemd restarts it, the image is rebuilt, and the new container starts. `v.restart` also picks up any pushed changes.
-If the pull fails (for example due to a network issue), the current checkout and image are used instead. If there are no new
-commits, the bot still restarts but the image is not rebuilt.
+`v.update` connects to `data/update.sock`. This starts `scripts/container-update.sh` on the host, which pulls the
+latest commit and builds the image if needed. The bot stays online until a different revision is ready, then restarts
+to pick it up. If the pull or build fails, the bot keeps running. Check `journalctl --user -u 'venbot-update@*'` for logs.
 
-The script assumes the repository is at `~/venbot`; adjust it if your checkout lives elsewhere.
+`v.restart` and normal service starts use the existing image without pulling or building.
 
 ## HTTP Server
 

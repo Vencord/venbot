@@ -1,28 +1,30 @@
-FROM node:24-slim AS build
+FROM node:24-slim AS dependencies
 
 RUN npm install -g pnpm
 
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
-COPY packages/frontend/package.json packages/frontend/package.json
-COPY scripts scripts
-COPY src src
-COPY components-jsx components-jsx
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends jq git \
     && rm -rf /var/lib/apt/lists/*
 
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/frontend/package.json packages/frontend/package.json
 RUN jq "del(.scripts.postinstall)" package.json > package.tmp.json && mv package.tmp.json package.json
 RUN pnpm install --frozen-lockfile
 
-# Copied after installing dependencies so commits don't invalidate the dependency layer
-COPY .git .git
+FROM dependencies AS production
+RUN pnpm prune --prod
 
+FROM dependencies AS build
+COPY tsconfig.json ./
+COPY scripts scripts
+COPY src src
+COPY components-jsx components-jsx
 COPY packages/frontend packages/frontend
 COPY assets/emojis/vennie.png assets/emojis/vennie.png
+COPY .git .git
 RUN pnpm build
-RUN pnpm prune --prod
 
 FROM node:24-slim
 
@@ -31,9 +33,9 @@ ENV HTTP_HOST=0.0.0.0
 ENV VENBOT_CONTAINER=1
 WORKDIR /app
 
-COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=production --chown=node:node /app/package.json ./package.json
+COPY --from=production --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node assets ./assets
 COPY --chown=node:node sql ./sql
 COPY --chown=node:node scripts/container-entrypoint.sh ./scripts/container-entrypoint.sh

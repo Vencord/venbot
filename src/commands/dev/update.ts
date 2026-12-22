@@ -1,11 +1,36 @@
 import { execSync } from "child_process";
+import { createConnection } from "node:net";
+import { join } from "node:path";
+import { text } from "node:stream/consumers";
 
-import { defineCommand } from "~/Commands";
+import { gitCommitHash } from "__gitData__";
+
+import { CommandContext, defineCommand } from "~/Commands";
+import { DATA_DIR, Millis } from "~/constants";
+import { silently } from "~/util/functions";
 import { toCodeblock } from "~/util/text";
 
 import { restart } from "./restart";
 
 const IN_CONTAINER = !!process.env.VENBOT_CONTAINER;
+
+async function updateContainer(reply: CommandContext["reply"]) {
+    const message = await reply("Updating...");
+    const socket = createConnection(join(DATA_DIR, "update.sock"));
+    socket.setTimeout(10 * Millis.MINUTE, () => socket.destroy(new Error("Update timed out")));
+
+    const revision = await text(socket).catch(console.error);
+    if (!revision) {
+        return message.edit({ content: "Update failed. Check the venbot-update service logs." });
+    }
+
+    if (revision.trim() === gitCommitHash) {
+        return message.edit({ content: "Already up to date" });
+    }
+
+    await silently(message.edit({ content: "Updated!! Now restarting..." }));
+    return restart(message.channelID, message.id);
+}
 
 defineCommand({
     name: "update",
@@ -14,10 +39,8 @@ defineCommand({
     usage: null,
     ownerOnly: true,
     async execute({ reply }) {
-        // The container's systemd service pulls and rebuilds the image before starting again
         if (IN_CONTAINER) {
-            const m = await reply("Updating...");
-            return restart(m.channelID, m.id);
+            return updateContainer(reply);
         }
 
         try {
