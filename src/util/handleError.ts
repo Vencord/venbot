@@ -7,6 +7,10 @@ import { toCodeblock } from "~/util/text";
 
 export async function handleError(title: string, err: unknown) {
     if (err instanceof DiscordHTTPError && err.status >= 500) return;
+    if (err instanceof TypeError && err.message.includes("FROM_RAW[")) {
+        console.warn("Unparsable component error", err.message);
+        return;
+    }
 
     console.error(`${title}:`, err);
 
