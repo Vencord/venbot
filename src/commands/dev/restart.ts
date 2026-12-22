@@ -1,13 +1,8 @@
 import { defineCommand } from "~/Commands";
 import { BotState } from "~/db/botState";
-import { backupStickyStates } from "~/modules/sticky";
 
 export async function restart(channelId: string, messageId: string) {
-    BotState.restartData = {
-        channelId,
-        messageId,
-        stickyStates: backupStickyStates()
-    };
+    BotState.restartData = { channelId, messageId };
 
     // systemd will restart us
     process.exit(0);

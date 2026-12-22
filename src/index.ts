@@ -11,6 +11,9 @@ export { handleError } from "./util/handleError";
 
 initModListeners();
 
+process.once("SIGTERM", () => process.exit(0));
+process.once("SIGINT", () => process.exit(0));
+
 process.on("unhandledRejection", err => handleError("Unhandled Rejection", err));
 
 process.on("uncaughtException", async err => {

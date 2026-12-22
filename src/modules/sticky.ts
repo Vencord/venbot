@@ -77,20 +77,16 @@ Vaius.on("messageCreate", async msg => {
     sticky.repostMessage();
 });
 
-export function backupStickyStates() {
-    return Object.fromEntries(
+process.once("exit", () => {
+    BotState.stickyStates = Object.fromEntries(
         StickyStates.entries()
             .filter(([, sticky]) => !sticky.isDestroyed && sticky.lastMessageId)
             .map(([channelId, sticky]) => [channelId, sticky.lastMessageId!])
     );
-}
+});
 
-export function restoreStickyStates(stickyStates: Record<string, string>) {
-    for (const [channelId, messageId] of Object.entries(stickyStates)) {
+for (const [channelId, messageId] of Object.entries(BotState.stickyStates)) {
+    if (BotState.stickies[channelId]?.enabled) {
         StickyStates.set(channelId, new StickyState(channelId, messageId));
     }
-}
-
-if (BotState.restartData?.stickyStates) {
-    restoreStickyStates(BotState.restartData.stickyStates);
 }

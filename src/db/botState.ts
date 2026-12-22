@@ -33,17 +33,18 @@ interface BotState {
         canaryHash?: string;
     };
 
+    stickyStates: Record<string, string>;
     stickyThreads: string[];
 
     restartData?: {
         channelId: string;
         messageId: string;
-        stickyStates: Record<string, string>;
     };
 }
 
 const defaultState: BotState = {
     stickies: {},
+    stickyStates: {},
     stickyThreads: []
 };
 
