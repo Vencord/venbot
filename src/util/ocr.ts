@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, { Metadata } from "sharp";
 import Tesseract, { createScheduler, createWorker, Scheduler } from "tesseract.js";
 
 const OCR_TIMEOUT_MS = 30_000;
@@ -34,8 +34,33 @@ function getScheduler() {
     return schedulerPromise;
 }
 
-export async function readTextFromImage(image: Buffer): Promise<string> {
-    const preparedImage = await sharp(image, { autoOrient: true })
+export async function readTextFromImage(image: Buffer, metadata?: Metadata): Promise<string> {
+    const { delay } = metadata ?? (await sharp(image).metadata());
+    if (!delay || delay.length < 2) return readFrame(image, 0);
+
+    // Scammers flash a decoy frame before holding the scam on screen.
+    // Scan both ends and the longest frame in between, or the middle for uniform delays.
+    const last = delay.length - 1;
+    let middle = Math.floor(delay.length / 2);
+    for (let i = 1; i < last; i++) {
+        if (delay[i] > delay[middle]) middle = i;
+    }
+
+    const texts = new Set<string>();
+    for (const page of new Set([0, middle, last])) {
+        try {
+            texts.add(await readFrame(image, page));
+        } catch (err) {
+            // A broken frame shouldn't discard text from the rest of the animation.
+            if (page === last && !texts.size) throw err;
+        }
+    }
+
+    return [...texts].filter(Boolean).join(" ");
+}
+
+async function readFrame(image: Buffer, page: number): Promise<string> {
+    const preparedImage = await sharp(image, { autoOrient: true, page })
         .resize({ width: 3072, height: 3072, fit: "inside", withoutEnlargement: true })
         .flatten({ background: "white" })
         .grayscale()
