@@ -1,6 +1,6 @@
 import { AnyTextableChannel, Member, Message, User } from "oceanic.js";
 
-import { CommandContext, Commands } from "./Commands";
+import { CommandContext, Commands, FullCommand } from "./Commands";
 import Config from "./config";
 import { Emoji, Millis, PROD } from "./constants";
 import { BotState } from "./db/botState";
@@ -45,6 +45,7 @@ Vaius.once("ready", async () => {
 });
 
 const whitespaceRe = /\s+/;
+const activeCommands = new Map<string, { command: FullCommand; controller: AbortController }>();
 const GEN_AI_ID = "974297735559806986";
 
 Vaius.on("messageCreate", msg => handleMessage(msg, false));
@@ -118,24 +119,47 @@ async function handleMessage(msg: Message, isEdit: boolean) {
             return silently(msg.createReaction(Emoji.Anger));
     }
 
+    const active = activeCommands.get(msg.id);
+    const replacesActiveCommand = isEdit && active?.command === cmd;
     const noRateLimit = msg.author.id === OwnerId || msg.member?.permissions.has("MANAGE_MESSAGES");
 
-    if (!noRateLimit && cmd.rateLimits.getOrAdd(msg.author.id)) {
+    if (!replacesActiveCommand && !noRateLimit && cmd.rateLimits.getOrAdd(msg.author.id)) {
         silently(msg.createReaction("🛑"));
         silently(msg.createReaction(getEmojiForReaction("snailcat")));
         return;
     }
 
-    if (!msg.channel) await msg.client.rest.channels.get(msg.channelID);
+    const controller = cmd.replaceOnEdit ? new AbortController() : undefined;
+    if (controller) {
+        if (replacesActiveCommand) {
+            active.controller.abort();
+        }
+        activeCommands.set(msg.id, { command: cmd, controller });
+    }
 
-    const context = new CommandContext(msg as Message<AnyTextableChannel>, prefix, cmdName);
+    const context = new CommandContext(msg as Message<AnyTextableChannel>, prefix, cmdName, controller?.signal);
 
     try {
-        if (cmd.rawContent) await cmd.execute(context, content.slice(cmdName.length).trim());
-        else await cmd.execute(context, ...args);
+        if (!msg.channel) {
+            await msg.client.rest.channels.get(msg.channelID);
+        }
+
+        context.signal.throwIfAborted();
+        if (cmd.rawContent) {
+            await cmd.execute(context, content.slice(cmdName.length).trim());
+        } else {
+            await cmd.execute(context, ...args);
+        }
     } catch (e) {
-        handleError(`Failed to run ${cmd.name}`, e);
-        silently(reply(msg, { content: "oop, that didn't go well 💥" }));
+        if (!context.signal.aborted) {
+            handleError(`Failed to run ${cmd.name}`, e);
+            const errorMessage = { content: "oop, that didn't go well 💥" };
+            await silently(controller ? context.reply(errorMessage) : reply(msg, errorMessage));
+        }
+    } finally {
+        if (controller && activeCommands.get(msg.id)?.controller === controller) {
+            activeCommands.delete(msg.id);
+        }
     }
 }
 

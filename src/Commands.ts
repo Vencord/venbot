@@ -15,6 +15,8 @@ import { silently } from "~/util/functions";
 import { TTLMap } from "~/util/TTLMap";
 
 const PreviousCommandResponses = new TTLMap<string, string>(10 * Millis.MINUTE);
+const PendingCommandReplies = new Map<string, Promise<unknown>>();
+const NonCancellingSignal = new AbortController().signal;
 
 type CommandReplyOptions = CreateMessageOptions & EditMessageOptions;
 
@@ -24,9 +26,14 @@ export class CommandContext<GuildOnly extends boolean = false> {
     constructor(
         readonly msg: GuildOnly extends true ? Message<AnyTextableGuildChannel> : Message<AnyTextableChannel>,
         readonly prefix: string,
-        readonly commandName: string
+        readonly commandName: string,
+        private readonly executionSignal?: AbortSignal
     ) {
         this.responseId = PreviousCommandResponses.get(msg.id);
+    }
+
+    get signal(): AbortSignal {
+        return this.executionSignal ?? NonCancellingSignal;
     }
 
     private _normalizeOptions(opts: string | CommandReplyOptions): CommandReplyOptions {
@@ -47,6 +54,7 @@ export class CommandContext<GuildOnly extends boolean = false> {
     }
 
     private async _createMessage(opts: CreateMessageOptions) {
+        this.signal.throwIfAborted();
         const { msg } = this;
 
         const response = await msg.client.rest.channels.createMessage(msg.channelID, opts);
@@ -57,11 +65,14 @@ export class CommandContext<GuildOnly extends boolean = false> {
     }
 
     createMessage = async (opts: string | CommandReplyOptions) => {
+        this.signal.throwIfAborted();
         opts = this._normalizeOptions(opts);
 
         const { responseId, msg } = this;
 
-        if (!responseId) return this._createMessage(opts);
+        if (!responseId) {
+            return this._createMessage(opts);
+        }
 
         try {
             // oceanic's editMessage function mutates your input options, so clone it to prevent that from affecting the original options
@@ -69,14 +80,19 @@ export class CommandContext<GuildOnly extends boolean = false> {
 
             return await msg.client.rest.channels.editMessage(msg.channelID, responseId, { ...opts });
         } catch (e) {
-            if (!(e instanceof DiscordRESTError) || e.status !== 404) throw e;
+            if (!(e instanceof DiscordRESTError) || e.status !== 404) {
+                throw e;
+            }
 
             this.responseId = undefined;
+            if (this.executionSignal) {
+                PreviousCommandResponses.delete(msg.id);
+            }
             return this._createMessage(opts);
         }
     };
 
-    reply = async (opts: string | (EditMessageOptions & CreateMessageOptions)) => {
+    private async _reply(opts: string | CommandReplyOptions) {
         opts = this._normalizeOptions(opts);
 
         try {
@@ -95,6 +111,33 @@ export class CommandContext<GuildOnly extends boolean = false> {
             }
 
             throw err;
+        }
+    }
+
+    reply = async (opts: string | CommandReplyOptions) => {
+        if (!this.executionSignal) {
+            return this._reply(opts);
+        }
+
+        const { id } = this.msg;
+        const previous = PendingCommandReplies.get(id);
+        const send = async () => {
+            if (previous) {
+                await previous.catch(() => {});
+            }
+
+            this.responseId = PreviousCommandResponses.get(id);
+            return this._reply(opts);
+        };
+
+        const pending = send();
+        PendingCommandReplies.set(id, pending);
+        try {
+            return await pending;
+        } finally {
+            if (PendingCommandReplies.get(id) === pending) {
+                PendingCommandReplies.delete(id);
+            }
         }
     };
 
@@ -115,6 +158,7 @@ export interface Command<GuildOnly extends boolean = false> {
     enabled?: boolean;
     rawContent?: boolean;
     rateLimit?: number;
+    replaceOnEdit?: boolean;
     execute(context: CommandContext<GuildOnly>, ...args: string[]): Promise<any> | void;
 }
 

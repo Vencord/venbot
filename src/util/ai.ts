@@ -1,3 +1,4 @@
+import { addAbortListener } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -13,7 +14,22 @@ const promptTemplates = {
     qwen: makeLazy(() => readFile(join(ASSET_DIR, "qwen-system-prompt.txt"), "utf-8"))
 };
 
-export async function buildSystemPrompt(msg: CommandContext<true>["msg"], command: keyof typeof promptTemplates) {
+async function getFaq(signal?: AbortSignal) {
+    if (!signal) {
+        return fetchFaq();
+    }
+
+    signal.throwIfAborted();
+    const { promise, reject } = Promise.withResolvers<never>();
+    using listener = addAbortListener(signal, () => reject(signal.reason));
+    return await Promise.race([fetchFaq(), promise]);
+}
+
+export async function buildSystemPrompt(
+    msg: CommandContext<true>["msg"],
+    command: keyof typeof promptTemplates,
+    signal?: AbortSignal
+) {
     const template = await promptTemplates[command]();
     const context = {
         USER_JSON: {
@@ -21,7 +37,7 @@ export async function buildSystemPrompt(msg: CommandContext<true>["msg"], comman
             uniqueUsername: msg.author.username,
             displayName: msg.member.displayName
         },
-        VENCORD_CONTEXT: template.includes("{{VENCORD_CONTEXT}}") ? await fetchFaq() : undefined,
+        VENCORD_CONTEXT: template.includes("{{VENCORD_CONTEXT}}") ? await getFaq(signal) : undefined,
         EMOJI_LIST: msg.guild.emojis.map(e => `<${e.animated ? "a" : ""}:${e.name}:${e.id}>`)
     };
 
