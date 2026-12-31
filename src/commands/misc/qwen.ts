@@ -13,6 +13,7 @@ import {
     completeQwen,
     getQwenImages,
     parseToolArguments,
+    qwenMessageText,
     qwenModel,
     qwenUserMessage,
     type ChatMessage,
@@ -55,7 +56,7 @@ function commandInput(msg: Message, text: string): CommandInput {
         }
         return /\.(?:txt|md|log|csv|tsv|json|jsonl|ya?ml|toml|xml|html|css|js|ts|py|sh)$/i.test(file.filename);
     });
-    return { text, files, images: getQwenImages(msg) };
+    return { text: qwenMessageText(msg, text), files, images: getQwenImages(msg) };
 }
 
 async function readTextFile(file: Attachment, remainingBytes: number) {

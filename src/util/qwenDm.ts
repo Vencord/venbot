@@ -1,7 +1,7 @@
 import { MessageFlags, type Message, type User } from "oceanic.js";
 
 import { ID_REGEX, sendDm } from "./discord";
-import { chatUser, parseToolArguments, type ToolCall } from "./qwen";
+import { chatUser, formatQwenMention, parseToolArguments, type ToolCall } from "./qwen";
 import { Err, Ok } from "./Result";
 
 export const dmFunction = {
@@ -51,7 +51,7 @@ function resolveRecipient(recipient: string, history: Message[], request: Messag
     const matches = new Map<string, ReturnType<typeof chatUser>>();
     function matchUser(user: User, displayName?: string) {
         const names = [user.username, user.globalName, displayName];
-        if (names.some(alias => alias?.toLowerCase() === name)) {
+        if (recipient === formatQwenMention(user) || names.some(alias => alias?.toLowerCase() === name)) {
             matches.set(user.id, chatUser(user, displayName));
         }
     }

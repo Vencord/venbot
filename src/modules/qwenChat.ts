@@ -6,7 +6,7 @@ import { buildSystemPrompt } from "~/util/ai";
 import { canReplyToMessage, reply } from "~/util/discord";
 import { silently } from "~/util/functions";
 import { handleError } from "~/util/handleError";
-import { chatUser, completeQwen, getQwenImages, qwenUserMessage, type ChatMessage } from "~/util/qwen";
+import { chatUser, completeQwen, getQwenImages, qwenMessageText, qwenUserMessage, type ChatMessage } from "~/util/qwen";
 import { dmFunction, runChatDm } from "~/util/qwenDm";
 import { stripIndent, truncateString } from "~/util/text";
 import { Vaius } from "~/Vaius";
@@ -46,8 +46,9 @@ function isChatMessage(msg: Message) {
 }
 
 function historyMessage(msg: Message) {
+    const text = qwenMessageText(msg);
     if (msg.author.id === Vaius.user.id) {
-        return { role: "assistant", content: msg.content } as const;
+        return { role: "assistant", content: text } as const;
     }
 
     const replied = msg.referencedMessage;
@@ -61,7 +62,7 @@ function historyMessage(msg: Message) {
         mentions: msg.mentions.users.length
             ? msg.mentions.users.map(user => chatUser(user, msg.guild?.members.get(user.id)?.displayName))
             : undefined,
-        text: msg.content
+        text
     });
     return { role: "user", content } as const;
 }

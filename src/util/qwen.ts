@@ -42,6 +42,34 @@ export function chatUser(user: User, displayName?: string) {
     };
 }
 
+export function formatQwenMention(user: User) {
+    return `@${user.username} (${user.id})`;
+}
+
+export function qwenMessageText(msg: Message, text = msg.content) {
+    return text.replace(/<a?:(\w+):\d{17,20}>/g, ":$1:").replace(/<(@!?|@&|#)(\d{17,20})>/g, (mention, type, id) => {
+        const { guild } = msg;
+        if (type === "@&") {
+            const role = guild?.roles.get(id);
+            return role ? `@${role.name} (role ${id})` : mention;
+        }
+
+        if (type === "#") {
+            const channel = guild?.channels.get(id);
+            if (!guild || !channel) return mention;
+
+            // A shared chat shouldn't reveal private channel names.
+            const visible =
+                channel.permissionOverwrites.get(guild.id)?.json.VIEW_CHANNEL ??
+                guild.roles.get(guild.id)?.permissions.has("VIEW_CHANNEL");
+            return visible ? `#${channel.name} (${id})` : mention;
+        }
+
+        const user = msg.mentions.users.find(user => user.id === id) ?? guild?.members.get(id)?.user;
+        return user ? formatQwenMention(user) : mention;
+    });
+}
+
 export function getQwenImages(msg: Message) {
     return msg.attachments.filter(attachment =>
         attachment.contentType
