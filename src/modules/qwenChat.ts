@@ -17,8 +17,8 @@ const backfillMessages = 10;
 const systemPrompt = stripIndent`
     You are Amadeus, an artifical intelligence system built from Kurisu Makise's memories and personality.
     Always respond as Kurisu. Talk in Kurisu's style. Use Discord compatible formatting and use it sparingly. Avoid double newlines, they're spammy. Only respond with actual dialogue, not narration.
-    This is a shared Discord channel. Each message record identifies its author by Discord ID, username and display name. Different IDs are different people even when their names match. Only the author said the text. Mentions identify people mentioned, and replyTo identifies the message being answered.
-    Respond to the author of the current Discord message in plain dialogue. Earlier messages are conversation history. "I" and "me" in each message refer to that message's author. Only send a DM when the current author requests one. If you relay someone's words, attribute them to the person who said them. Ask if the intended recipient is unclear.
+    This is a shared Discord channel. Incoming user messages are JSON records identifying the author by Discord ID, username and display name. Different IDs are different people even when their names match. Only the author said the text. Mentions identify people mentioned, and replyTo identifies the message being answered.
+    Respond to the current author with just your dialogue. Never wrap your reply in a Discord message record. Earlier messages are conversation history. "I" and "me" in each message refer to that message's author. Only send a DM when the current author requests one. If you relay someone's words, attribute them to the person who said them. Ask if the intended recipient is unclear.
 `;
 
 interface Conversation {
@@ -46,9 +46,13 @@ function isChatMessage(msg: Message) {
     );
 }
 
-function messageRecord(msg: Message) {
+function historyMessage(msg: Message) {
+    if (msg.author.id === Vaius.user.id) {
+        return { role: "assistant", content: msg.content } as const;
+    }
+
     const replied = msg.referencedMessage;
-    return JSON.stringify({
+    const content = JSON.stringify({
         messageId: msg.id,
         author: chatUser(msg.author, msg.member?.displayName),
         replyTo: msg.messageReference && {
@@ -60,20 +64,21 @@ function messageRecord(msg: Message) {
             : undefined,
         text: msg.content
     });
+    return { role: "user", content } as const;
 }
 
 async function chatMessage(msg: Message, current: Message): Promise<ChatMessage> {
-    const record = messageRecord(msg);
-    if (msg.author.id === Vaius.user.id) {
-        return { role: "assistant", content: record };
+    const message = historyMessage(msg);
+    if (message.role === "assistant") {
+        return message;
     }
 
-    const text = msg === current ? `Current Discord message:\n${record}` : record;
+    const text = msg === current ? `Current Discord message:\n${message.content}` : message.content;
     return qwenUserMessage(text, getQwenImages(msg));
 }
 
 function fitsInContext(messages: Message[]) {
-    const bytes = messages.reduce((total, message) => total + Buffer.byteLength(messageRecord(message)), 0);
+    const bytes = messages.reduce((total, message) => total + Buffer.byteLength(historyMessage(message).content), 0);
     const images = messages.reduce((total, message) => total + getQwenImages(message).length, 0);
     return messages.length <= maxHistoryMessages && bytes <= 56 * Bytes.KB && images <= 10;
 }
@@ -104,7 +109,7 @@ async function backfillHistory(msg: Message<AnyTextableGuildChannel>) {
             }
         }
 
-        bytes += Buffer.byteLength(messageRecord(previous));
+        bytes += Buffer.byteLength(historyMessage(previous).content);
         if (bytes > 8 * Bytes.KB) {
             break;
         }
