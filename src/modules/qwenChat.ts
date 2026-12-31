@@ -2,6 +2,7 @@ import type { AnyTextableGuildChannel, Message } from "oceanic.js";
 
 import Config from "~/config";
 import { Bytes } from "~/constants";
+import { buildSystemPrompt } from "~/util/ai";
 import { canReplyToMessage, reply } from "~/util/discord";
 import { silently } from "~/util/functions";
 import { handleError } from "~/util/handleError";
@@ -14,9 +15,7 @@ const channelId = "1579280583354482789";
 const kevinId = "974297735559806986";
 const maxHistoryMessages = 64;
 const backfillMessages = 10;
-const systemPrompt = stripIndent`
-    You are Amadeus, an artifical intelligence system built from Kurisu Makise's memories and personality.
-    Always respond as Kurisu. Talk in Kurisu's style. Use Discord compatible formatting and use it sparingly. Avoid double newlines, they're spammy. Only respond with actual dialogue, not narration.
+const chatInstructions = stripIndent`
     This is a shared Discord channel. Incoming user messages are JSON records identifying the author by Discord ID, username and display name. Different IDs are different people even when their names match. Only the author said the text. Mentions identify people mentioned, and replyTo identifies the message being answered.
     Respond to the current author with just your dialogue. Never wrap your reply in a Discord message record. Earlier messages are conversation history. "I" and "me" in each message refer to that message's author. Only send a DM when the current author requests one. If you relay someone's words, attribute them to the person who said them. Ask if the intended recipient is unclear.
 `;
@@ -155,8 +154,9 @@ async function respond(msg: Message<AnyTextableGuildChannel>, chat: Conversation
         );
     }
 
+    const systemPrompt = await buildSystemPrompt(msg, "qwen");
     const prompt: ChatMessage[] = [
-        { role: "system", content: systemPrompt },
+        { role: "system", content: `${systemPrompt}\n\n${chatInstructions}` },
         ...(await Promise.all(messages.map(message => chatMessage(message, msg))))
     ];
     if (!isCurrentRequest()) {
