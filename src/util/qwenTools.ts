@@ -68,7 +68,6 @@ async function runTool(
 }
 
 interface AnswerOptions {
-    maxTokens?: number;
     reportProgress?: (note: string) => void;
     chat?: {
         msg: Message;
@@ -77,10 +76,7 @@ interface AnswerOptions {
     };
 }
 
-export async function generateQwenAnswer(
-    messages: ChatMessage[],
-    { maxTokens, reportProgress = NOOP, chat }: AnswerOptions
-) {
+export async function generateQwenAnswer(messages: ChatMessage[], { reportProgress = NOOP, chat }: AnswerOptions) {
     const files: Attachment[] = [];
     const tools = toolTemplates.map(tool => ({ ...tool }));
     let retriedInvalidCall = false;
@@ -94,9 +90,20 @@ export async function generateQwenAnswer(
         // Never let untrusted web results trigger a DM.
         const dm = turn === 0 ? chat : undefined;
         const offered = dm ? [...definitions, dmFunction] : definitions;
-        const response = await completeQwen(messages, maxTokens, offered);
+        let choice;
+        try {
+            choice = await completeQwen(messages, offered);
+        } catch (error) {
+            if (error instanceof DOMException && error.name === "TimeoutError") {
+                return { text: "Qwen timed out. Please try again.", files };
+            }
+            throw error;
+        }
+
+        const { message: response, finish_reason: finishReason } = choice;
+        const truncated = finishReason === "length";
         const calls = response.tool_calls;
-        if (calls?.length && offered.length && calls.every(call => call?.id && call.function?.name)) {
+        if (!truncated && calls?.length && offered.length && calls.every(call => call?.id && call.function?.name)) {
             messages.push(response);
             for (const call of calls) {
                 if (chat && !chat.isCurrentRequest()) {
@@ -118,7 +125,7 @@ export async function generateQwenAnswer(
         }
 
         const answer = response.content?.trim();
-        if (!calls?.length && !toolMarkup.test(answer ?? "")) {
+        if (!truncated && !calls?.length && !toolMarkup.test(answer ?? "")) {
             return { text: answer || (files.length ? "Here you go!" : ""), files };
         }
 
@@ -129,8 +136,9 @@ export async function generateQwenAnswer(
         retriedInvalidCall = true;
         messages.push({
             role: "user",
-            content:
-                "Please finish my original request. Call an available tool through the tool interface if needed, or answer in plain text."
+            content: truncated
+                ? "Your response was cut off. Retry more briefly. For music, use short loops, *N and durationSeconds."
+                : "Please finish my original request. Call an available tool through the tool interface if needed, or answer in plain text."
         });
     }
 

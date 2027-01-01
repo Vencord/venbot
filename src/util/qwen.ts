@@ -141,12 +141,16 @@ export function parseToolArguments(call: ToolCall): Record<string, unknown> | un
     }
 }
 
+interface CompletionChoice {
+    message: AssistantMessage;
+    finish_reason: string;
+}
+
 export async function completeQwen(
     messages: ChatMessage[],
-    maxTokens?: number,
     tools: { name: string; description: string; parameters: object }[] = []
 ) {
-    const response = await fetchJson<{ choices: Array<{ message: AssistantMessage }> }>(completionsUrl, {
+    const response = await fetchJson<{ choices: CompletionChoice[] }>(completionsUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -156,9 +160,9 @@ export async function completeQwen(
             chat_template_kwargs: { reasoning_effort: "low" },
             tools: tools.map(definition => ({ type: "function", function: definition })),
             tool_choice: tools.length ? "auto" : "none",
-            max_tokens: maxTokens
+            max_tokens: 4000
         }),
         signal: AbortSignal.timeout(3 * Millis.MINUTE)
     });
-    return response.choices[0].message;
+    return response.choices[0];
 }

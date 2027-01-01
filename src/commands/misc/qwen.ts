@@ -165,7 +165,7 @@ defineCommand({
 
         let answer;
         try {
-            answer = await generateQwenAnswer(messages, { maxTokens: 4000, reportProgress });
+            answer = await generateQwenAnswer(messages, { reportProgress });
         } catch (error) {
             await handleError("Failed to get Qwen's response", error);
             answer = { text: "Qwen could not finish this response. Please try again.", files: [] };
