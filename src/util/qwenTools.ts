@@ -5,8 +5,17 @@ import { fetchPage, fetchPageEnabled, fetchPageFunction } from "~/util/fetchPage
 import { NOOP } from "~/util/functions";
 import { completeQwen, parseToolArguments, type ChatMessage, type ToolCall } from "~/util/qwen";
 import { dmFunction, runChatDm } from "~/util/qwenDm";
+import { renderMedia, svgFunction } from "~/util/qwenMedia";
 
-const webTools = [
+type Attachment = { name: string; contents: Buffer };
+
+const toolTemplates = [
+    {
+        definition: svgFunction,
+        progress: "Drawing an image...",
+        limit: 2,
+        run: (args: Record<string, unknown>) => renderMedia("image.png", args)
+    },
     {
         definition: webSearchFunction,
         progress: "Searching the web...",
@@ -25,7 +34,12 @@ const webTools = [
 const toolMarkup = /<\/?(?:tool_calls?|function(?:_call)?|parameter)\b/i;
 const maxToolRounds = 4;
 
-async function runWebTool(call: ToolCall, tools: typeof webTools, reportProgress: (note: string) => void) {
+async function runTool(
+    call: ToolCall,
+    tools: typeof toolTemplates,
+    files: Attachment[],
+    reportProgress: (note: string) => void
+) {
     const tool = tools.find(tool => tool.definition.name === call.function.name);
     if (!tool || tool.limit === 0) {
         return { error: "That tool is unavailable. Use an offered tool or answer with the information you have." };
@@ -38,7 +52,13 @@ async function runWebTool(call: ToolCall, tools: typeof webTools, reportProgress
 
     reportProgress(tool.progress);
     tool.limit--;
-    return tool.run(args);
+    const result = await tool.run(args);
+    if ("contents" in result && result.contents) {
+        tool.limit = 0;
+        files.push(result);
+        return { attached: result.name };
+    }
+    return result;
 }
 
 interface AnswerOptions {
@@ -55,11 +75,12 @@ export async function generateQwenAnswer(
     messages: ChatMessage[],
     { maxTokens, reportProgress = NOOP, chat }: AnswerOptions
 ) {
-    const tools = webTools.map(tool => ({ ...tool }));
+    const files: Attachment[] = [];
+    const tools = toolTemplates.map(tool => ({ ...tool }));
     let retriedInvalidCall = false;
     for (let turn = 0; turn <= maxToolRounds; turn++) {
         if (chat && !chat.isCurrentRequest()) {
-            return "";
+            return { text: "", files: [] };
         }
 
         const available = turn === maxToolRounds ? [] : tools.filter(tool => tool.limit > 0);
@@ -73,13 +94,13 @@ export async function generateQwenAnswer(
             messages.push(response);
             for (const call of calls) {
                 if (chat && !chat.isCurrentRequest()) {
-                    return "";
+                    return { text: "", files: [] };
                 }
 
                 const result =
                     dm && call.function.name === dmFunction.name
                         ? await runChatDm(calls, dm.msg, dm.history)
-                        : await runWebTool(call, available, reportProgress);
+                        : await runTool(call, available, files, reportProgress);
                 messages.push({
                     role: "tool",
                     tool_call_id: call.id,
@@ -92,7 +113,7 @@ export async function generateQwenAnswer(
 
         const answer = response.content?.trim();
         if (!calls?.length && !toolMarkup.test(answer ?? "")) {
-            return answer ?? "";
+            return { text: answer || (files.length ? "Here you go!" : ""), files };
         }
 
         if (retriedInvalidCall) {
@@ -107,5 +128,5 @@ export async function generateQwenAnswer(
         });
     }
 
-    return "Qwen could not finish the tool request.";
+    return { text: "Qwen could not finish the tool request.", files };
 }

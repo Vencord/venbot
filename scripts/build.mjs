@@ -120,10 +120,10 @@ const includeDirPlugin = namespace => ({
 });
 
 await esbuild.build({
-    entryPoints: ["src/index.ts"],
+    entryPoints: ["src/index.ts", "src/qwenRender.ts"],
     bundle: true,
     plugins: [gitDataPlugin, includeDirPlugin("commands"), includeDirPlugin("modules"), makeAllPackagesExternalPlugin],
-    outfile: "dist/index.js",
+    outdir: "dist",
     minify: false,
     treeShaking: true,
     target: "esnext",

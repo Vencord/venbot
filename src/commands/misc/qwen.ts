@@ -163,21 +163,22 @@ defineCommand({
             sendProgress();
         }, 10 * Millis.SECOND);
 
-        let answer: string;
+        let answer;
         try {
-            answer =
-                (await generateQwenAnswer(messages, { maxTokens: 4000, reportProgress })) ||
-                "Qwen returned an empty response.";
+            answer = await generateQwenAnswer(messages, { maxTokens: 4000, reportProgress });
         } catch (error) {
             await handleError("Failed to get Qwen's response", error);
-            answer = "Qwen could not finish this response. Please try again.";
+            answer = { text: "Qwen could not finish this response. Please try again.", files: [] };
         } finally {
             showProgress = false;
             clearTimeout(timer);
             await pendingEdit;
         }
 
-        const final = formatAiResponse(msg, answer, qwenModel);
+        const final = formatAiResponse(msg, answer.text || "Qwen returned an empty response.", qwenModel);
+        if (answer.files.length) {
+            (final.files ??= []).push(...answer.files);
+        }
         return progressMessage ? progressMessage.edit(final) : reply(final);
     }
 });

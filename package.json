@@ -29,6 +29,7 @@
         "@google/genai": "^3.9.0",
         "@intrnl/xxhash64": "^0.1.2",
         "@napi-rs/canvas": "^1.2.1",
+        "@resvg/resvg-wasm": "^2.6.2",
         "better-sqlite3": "^13.2.0",
         "fastify": "^5.12.9",
         "gifenc": "^1.0.3",

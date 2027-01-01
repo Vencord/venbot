@@ -161,14 +161,14 @@ async function respond(msg: Message<AnyTextableGuildChannel>, chat: Conversation
         ...(await Promise.all(messages.map(message => chatMessage(message, msg))))
     ];
 
-    const text = await generateQwenAnswer(prompt, {
+    const { text, files } = await generateQwenAnswer(prompt, {
         chat: { msg, history: messages, isCurrentRequest }
     });
     if (!text || !isCurrentRequest()) {
         return;
     }
 
-    const answer = await reply(msg, truncateString(text, 2000));
+    const answer = await reply(msg, { content: truncateString(text, 2000), files });
     chat.messageIds = messages.map(message => message.id);
     chat.messageIds.push(answer.id);
 }
