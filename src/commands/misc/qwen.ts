@@ -83,7 +83,7 @@ async function readCommandInputs(inputs: CommandInput[]) {
 
 defineCommand({
     name: "qwen",
-    enabled: Config.qwen.enabled,
+    enabled: Config.qwen.enabled && false,
     description: "Fry my GPU",
     guildOnly: true,
     usage: "<message, image, or text file>",
