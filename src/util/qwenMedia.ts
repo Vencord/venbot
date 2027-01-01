@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { ASSET_DIR, Bytes, Millis } from "~/constants";
 import { execFileP } from "~/util/childProcess";
 import { swallow } from "~/util/functions";
-import { instruments } from "~/util/synth";
+import { instruments, subdivisions } from "~/util/synth";
 
 export const svgFunction = {
     name: "render_svg",
@@ -32,8 +32,9 @@ export const songFunction = {
             bpm: { type: "number", minimum: 60, maximum: 200 },
             stepsPerBeat: {
                 type: "integer",
-                enum: [2, 4],
-                description: "2 for eighth notes (default), 4 for sixteenths."
+                enum: subdivisions,
+                description:
+                    "2 for eighth notes (default), 3 for triplets, 4 for sixteenths, 6 for sextuplets, 8 for 32nd notes."
             },
             tracks: {
                 type: "array",
@@ -45,8 +46,11 @@ export const songFunction = {
                         instrument: { type: "string", enum: instruments },
                         notes: {
                             type: "string",
-                            description:
-                                "Space-separated steps. One pitch per step (C1 to B6, sharps or flats), . for a rest, - to hold the previous note. For drums use K (kick), S (snare), H (hi-hat)."
+                            description: [
+                                "Space-separated steps from C0 to B8, including sharps and flats (F#4, Bb3).",
+                                "Join up to four notes with + for chords (C4+E4+G4). Use . to rest and - to sustain.",
+                                "Drums: K kick, S snare, H closed hat, O open hat, T tom, C clap. Combine hits with +."
+                            ].join(" ")
                         },
                         volume: { type: "number", exclusiveMinimum: 0, maximum: 1 }
                     },
