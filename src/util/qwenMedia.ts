@@ -3,14 +3,14 @@ import { dirname, join } from "node:path";
 import { ASSET_DIR, Bytes, Millis } from "~/constants";
 import { execFileP } from "~/util/childProcess";
 import { swallow } from "~/util/functions";
+import { instruments } from "~/util/synth";
 
 export const svgFunction = {
     name: "render_svg",
     description: [
-        "Draw an image when the user asks for one. The PNG will be attached to your reply automatically.",
+        "Render an SVG as a PNG and attach it to your reply.",
         "Provide a complete SVG with width and height in pixels (max 1024 each).",
-        "Use paths, basic shapes, groups, text and gradients. No external resources, scripts, images, use, CSS or filters.",
-        "Don't repeat the SVG or invent a download link in your reply."
+        "Supports paths, basic shapes, groups, text and gradients. External resources, scripts, images, use, CSS and filters are unsupported."
     ].join(" "),
     parameters: {
         type: "object",
@@ -20,12 +20,52 @@ export const svgFunction = {
     }
 };
 
+export const songFunction = {
+    name: "render_song",
+    description: [
+        "Render up to 30 seconds of music with synths and drums and attach the WAV to your reply.",
+        "Layer tracks for melody, harmony, bass and drums. Shorter tracks loop to match the longest one."
+    ].join(" "),
+    parameters: {
+        type: "object",
+        properties: {
+            bpm: { type: "number", minimum: 60, maximum: 200 },
+            stepsPerBeat: {
+                type: "integer",
+                enum: [2, 4],
+                description: "2 for eighth notes (default), 4 for sixteenths."
+            },
+            tracks: {
+                type: "array",
+                minItems: 1,
+                maxItems: 8,
+                items: {
+                    type: "object",
+                    properties: {
+                        instrument: { type: "string", enum: instruments },
+                        notes: {
+                            type: "string",
+                            description:
+                                "Space-separated steps. One pitch per step (C1 to B6, sharps or flats), . for a rest, - to hold the previous note. For drums use K (kick), S (snare), H (hi-hat)."
+                        },
+                        volume: { type: "number", exclusiveMinimum: 0, maximum: 1 }
+                    },
+                    required: ["instrument", "notes"],
+                    additionalProperties: false
+                }
+            }
+        },
+        required: ["bpm", "tracks"],
+        additionalProperties: false
+    }
+};
+
 let rendering = false;
 
-export async function renderMedia(name: "image.png", args: Record<string, unknown>) {
+export async function renderMedia(name: "image.png" | "song.wav", args: Record<string, unknown>) {
     const input = JSON.stringify(args);
     if (Buffer.byteLength(input) > 32 * Bytes.KB) {
-        return { error: "Simplify the drawing to fit in 32 KiB." };
+        return { error: "Simplify the input to fit in 32 KiB." };
     }
     if (rendering) {
         return { error: "The renderer is busy. Try again later." };
@@ -61,7 +101,7 @@ export async function renderMedia(name: "image.png", args: Record<string, unknow
         }
         return { name, contents: stdout };
     } catch {
-        return { error: "Couldn't render the SVG. Check the format and size, then simplify it." };
+        return { error: "Couldn't render the file. Check the tool's format and limits and try a simpler version." };
     } finally {
         rendering = false;
     }

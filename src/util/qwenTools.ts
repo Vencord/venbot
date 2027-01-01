@@ -5,7 +5,7 @@ import { fetchPage, fetchPageEnabled, fetchPageFunction } from "~/util/fetchPage
 import { NOOP } from "~/util/functions";
 import { completeQwen, parseToolArguments, type ChatMessage, type ToolCall } from "~/util/qwen";
 import { dmFunction, runChatDm } from "~/util/qwenDm";
-import { renderMedia, svgFunction } from "~/util/qwenMedia";
+import { renderMedia, songFunction, svgFunction } from "~/util/qwenMedia";
 
 type Attachment = { name: string; contents: Buffer };
 
@@ -15,6 +15,12 @@ const toolTemplates = [
         progress: "Drawing an image...",
         limit: 2,
         run: (args: Record<string, unknown>) => renderMedia("image.png", args)
+    },
+    {
+        definition: songFunction,
+        progress: "Making music...",
+        limit: 2,
+        run: (args: Record<string, unknown>) => renderMedia("song.wav", args)
     },
     {
         definition: webSearchFunction,

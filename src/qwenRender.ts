@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 
+import { renderSong } from "~/util/synth";
+
 async function renderSvg(svg: unknown) {
     if (typeof svg !== "string" || !/^\s*<svg\s/.test(svg)) {
         throw new Error("Expected an SVG document");
@@ -33,4 +35,8 @@ async function renderSvg(svg: unknown) {
 }
 
 const args = JSON.parse(readFileSync(0, "utf8"));
-renderSvg(args.svg).then(png => process.stdout.write(png));
+if (process.argv[2] === "song.wav") {
+    process.stdout.write(renderSong(args));
+} else {
+    renderSvg(args.svg).then(png => process.stdout.write(png));
+}
