@@ -6,8 +6,8 @@ import { buildSystemPrompt } from "~/util/ai";
 import { canReplyToMessage, reply } from "~/util/discord";
 import { silently } from "~/util/functions";
 import { handleError } from "~/util/handleError";
-import { chatUser, completeQwen, getQwenImages, qwenMessageText, qwenUserMessage, type ChatMessage } from "~/util/qwen";
-import { dmFunction, runChatDm } from "~/util/qwenDm";
+import { chatUser, getQwenImages, qwenMessageText, qwenUserMessage, type ChatMessage } from "~/util/qwen";
+import { generateQwenAnswer } from "~/util/qwenTools";
 import { stripIndent, truncateString } from "~/util/text";
 import { Vaius } from "~/Vaius";
 
@@ -160,26 +160,10 @@ async function respond(msg: Message<AnyTextableGuildChannel>, chat: Conversation
         { role: "system", content: `${systemPrompt}\n\n${chatInstructions}` },
         ...(await Promise.all(messages.map(message => chatMessage(message, msg))))
     ];
-    if (!isCurrentRequest()) {
-        return;
-    }
 
-    let response = await completeQwen(prompt, undefined, [dmFunction]);
-    if (!isCurrentRequest()) {
-        return;
-    }
-
-    const calls = response.tool_calls;
-    if (calls?.length) {
-        const result = await runChatDm(calls, msg, messages);
-        prompt.push(response);
-        for (const call of calls) {
-            prompt.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
-        }
-        response = await completeQwen(prompt);
-    }
-
-    const text = response.content?.trim();
+    const text = await generateQwenAnswer(prompt, {
+        chat: { msg, history: messages, isCurrentRequest }
+    });
     if (!text || !isCurrentRequest()) {
         return;
     }

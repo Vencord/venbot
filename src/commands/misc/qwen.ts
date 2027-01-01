@@ -4,42 +4,14 @@ import { defineCommand } from "~/Commands";
 import Config from "~/config";
 import { Bytes, Millis } from "~/constants";
 import { buildSystemPrompt, canUseAi, formatAiResponse } from "~/util/ai";
-import { searchBrave, webSearchEnabled, webSearchFunction } from "~/util/braveSearch";
 import { readLimitedText } from "~/util/fetch";
-import { fetchPage, fetchPageEnabled, fetchPageFunction } from "~/util/fetchPage";
 import { silently, swallow } from "~/util/functions";
 import { handleError } from "~/util/handleError";
-import {
-    completeQwen,
-    getQwenImages,
-    parseToolArguments,
-    qwenMessageText,
-    qwenModel,
-    qwenUserMessage,
-    type ChatMessage,
-    type ToolCall
-} from "~/util/qwen";
+import { getQwenImages, qwenMessageText, qwenModel, qwenUserMessage, type ChatMessage } from "~/util/qwen";
+import { generateQwenAnswer } from "~/util/qwenTools";
 import { Err, Ok } from "~/util/Result";
 import { toInlineCode } from "~/util/text";
 
-const webTools = [
-    {
-        definition: webSearchFunction,
-        progress: "Searching the web...",
-        limit: webSearchEnabled ? 1 : 0,
-        run: (args: Record<string, unknown>) =>
-            searchBrave(args.query, query => console.log("[Qwen] search_web", JSON.stringify(query)))
-    },
-    {
-        definition: fetchPageFunction,
-        progress: "Reading a web page...",
-        limit: fetchPageEnabled ? 2 : 0,
-        run: (args: Record<string, unknown>) => fetchPage(args.url, url => console.log("[Qwen] fetch_page", url))
-    }
-];
-
-const toolMarkup = /<\/?(?:tool_calls?|function(?:_call)?|parameter)\b/i;
-const maxToolRounds = 4;
 const maxTextBytes = 32 * Bytes.KB;
 const textLimitError = `Text attachments can total at most ${maxTextBytes / Bytes.KB} KiB per command, including the quoted message.`;
 
@@ -107,67 +79,6 @@ async function readCommandInputs(inputs: CommandInput[]) {
         messages.push(await qwenUserMessage(text, input.images));
     }
     return Ok(messages);
-}
-
-async function runTool(call: ToolCall, tools: typeof webTools, reportProgress: (note: string) => void) {
-    const tool = tools.find(tool => tool.definition.name === call.function.name);
-    if (!tool || tool.limit === 0) {
-        return { error: "That tool is unavailable. Use an offered tool or answer with the information you have." };
-    }
-
-    const args = parseToolArguments(call);
-    if (!args) {
-        return { error: "Tool arguments must be a JSON object." };
-    }
-
-    reportProgress(tool.progress);
-    tool.limit--;
-    return tool.run(args);
-}
-
-async function generateAnswer(messages: ChatMessage[], reportProgress: (note: string) => void) {
-    const tools = webTools.map(tool => ({ ...tool }));
-    let retriedInvalidCall = false;
-    for (let turn = 0; turn <= maxToolRounds; turn++) {
-        const available = turn === maxToolRounds ? [] : tools.filter(tool => tool.limit > 0);
-        const response = await completeQwen(
-            messages,
-            4000,
-            available.map(tool => tool.definition)
-        );
-        const calls = response.tool_calls;
-        if (calls?.length && available.length && calls.every(call => call?.id && call.function?.name)) {
-            messages.push(response);
-            for (const call of calls) {
-                const result = await runTool(call, available, reportProgress);
-                messages.push({
-                    role: "tool",
-                    tool_call_id: call.id,
-                    content: JSON.stringify(result)
-                });
-            }
-            reportProgress("Reviewing the tool results...");
-            continue;
-        }
-
-        const answer = response.content?.trim();
-        if (!calls?.length && !toolMarkup.test(answer ?? "")) {
-            return answer || "Qwen returned an empty response.";
-        }
-
-        if (retriedInvalidCall) {
-            break;
-        }
-
-        retriedInvalidCall = true;
-        messages.push({
-            role: "user",
-            content:
-                "Please finish my original request. Call an available tool through the tool interface if needed, or answer in plain text."
-        });
-    }
-
-    return "Qwen could not finish the tool request.";
 }
 
 defineCommand({
@@ -254,7 +165,9 @@ defineCommand({
 
         let answer: string;
         try {
-            answer = await generateAnswer(messages, reportProgress);
+            answer =
+                (await generateQwenAnswer(messages, { maxTokens: 4000, reportProgress })) ||
+                "Qwen returned an empty response.";
         } catch (error) {
             await handleError("Failed to get Qwen's response", error);
             answer = "Qwen could not finish this response. Please try again.";
