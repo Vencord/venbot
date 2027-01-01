@@ -27,13 +27,14 @@ const webTools = [
         definition: webSearchFunction,
         progress: "Searching the web...",
         limit: webSearchEnabled ? 1 : 0,
-        run: (args: Record<string, unknown>) => searchBrave(args.query)
+        run: (args: Record<string, unknown>) =>
+            searchBrave(args.query, query => console.log("[Qwen] search_web", JSON.stringify(query)))
     },
     {
         definition: fetchPageFunction,
         progress: "Reading a web page...",
         limit: fetchPageEnabled ? 2 : 0,
-        run: (args: Record<string, unknown>) => fetchPage(args.url)
+        run: (args: Record<string, unknown>) => fetchPage(args.url, url => console.log("[Qwen] fetch_page", url))
     }
 ];
 

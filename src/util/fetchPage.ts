@@ -34,11 +34,13 @@ function extractPageText(html: string) {
         .trim();
 }
 
-export async function fetchPage(input: unknown) {
+export async function fetchPage(input: unknown, onFetch?: (url: string) => void) {
     const url = typeof input === "string" ? URL.parse(input) : null;
     if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
         return { error: "Expected a public HTTP or HTTPS URL." };
     }
+
+    onFetch?.(url.href);
 
     try {
         const response = await fetch(getProxyUrl(url), {

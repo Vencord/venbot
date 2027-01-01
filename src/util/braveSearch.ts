@@ -25,14 +25,17 @@ export const webSearchFunction = {
     }
 };
 
-export async function searchBrave(query: unknown) {
-    if (typeof query !== "string" || !query.trim() || query.length > 600) {
+export async function searchBrave(input: unknown, onSearch?: (query: string) => void) {
+    const query = typeof input === "string" && input.length <= 600 ? input.trim() : "";
+    if (!query) {
         return { error: "Invalid search query." };
     }
 
+    onSearch?.(query);
+
     const url = new URL("https://api.search.brave.com/res/v1/llm/context");
     url.search = new URLSearchParams({
-        q: query.trim(),
+        q: query,
         maximum_number_of_urls: "5",
         maximum_number_of_tokens: "2048",
         safesearch: "strict"
