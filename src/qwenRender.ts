@@ -1,10 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { initWasm, Resvg } from "@resvg/resvg-wasm";
-
-import { renderSong } from "~/util/synth";
-
 async function renderSvg(svg: unknown) {
     if (typeof svg !== "string" || !/^\s*<svg\s/.test(svg)) {
         throw new Error("Expected an SVG document");
@@ -17,6 +13,7 @@ async function renderSvg(svg: unknown) {
         throw new Error("Unsupported SVG feature");
     }
 
+    const { initWasm, Resvg } = await import("@resvg/resvg-wasm");
     await initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
     const source = /<svg[^>]*\sxmlns\s*=/.test(svg)
         ? svg
@@ -35,8 +32,8 @@ async function renderSvg(svg: unknown) {
 }
 
 const args = JSON.parse(readFileSync(0, "utf8"));
-if (process.argv[2] === "song.wav") {
-    process.stdout.write(renderSong(args));
+if (process.argv[2] === "song.ogg") {
+    import("~/util/synth").then(({ renderSong }) => renderSong(args)).then(wav => process.stdout.write(wav));
 } else {
     renderSvg(args.svg).then(png => process.stdout.write(png));
 }

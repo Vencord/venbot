@@ -1,9 +1,10 @@
 import { dirname, join } from "node:path";
+import { pipeline } from "node:stream/promises";
 
 import { ASSET_DIR, Bytes, Millis } from "~/constants";
-import { execFileP } from "~/util/childProcess";
+import { execFileP, spawnP } from "~/util/childProcess";
 import { swallow } from "~/util/functions";
-import { instruments, maxSongBytes, subdivisions } from "~/util/synth";
+import { hasSoundFont, instruments, maxSongBytes, opusBitrate, soundFont, subdivisions } from "~/util/song";
 
 export const svgFunction = {
     name: "render_svg",
@@ -23,10 +24,16 @@ export const svgFunction = {
 export const songFunction = {
     name: "render_song",
     description: [
-        "Render music with synths and drums and attach the WAV (up to 10 MiB, about 218 seconds).",
-        "Write a short loop with *N for repeated notes and bars. Set durationSeconds for the full song length.",
+        "Render music and attach a stereo Ogg Opus file (up to 10 MiB).",
+        hasSoundFont
+            ? "For rock or metal, try distorted_guitar or overdrive_guitar, pick_bass and rock_drums. Pan rhythm guitars apart."
+            : "",
+        "Put the complete melody in tracks[].notes on the first call. For example, (A3 C4 F#4 B3)*2 plays a four-note phrase twice.",
+        "Use *N for repeated phrases and durationSeconds for the full song length. A single pitch loops at that pitch.",
         "Shorter tracks loop to match the longest one. The renderer loops or trims the arrangement to fit durationSeconds."
-    ].join(" "),
+    ]
+        .filter(Boolean)
+        .join(" "),
     parameters: {
         type: "object",
         properties: {
@@ -53,11 +60,21 @@ export const songFunction = {
                         notes: {
                             type: "string",
                             description: [
-                                "Repeat a step or group with *N, e.g. E2*16 or (K H S H)*4. Groups cannot nest.",
                                 "Space-separated steps from C0 to B8, including sharps and flats (F#4, Bb3).",
-                                "Join up to four notes with + for chords (C4+E4+G4). Use . to rest and - to sustain.",
-                                "Drums: K kick, S snare, H closed hat, O open hat, T tom, C clap. Combine hits with +."
-                            ].join(" ")
+                                "Repeat a step or group with *N, e.g. (K H S H)*4. Groups cannot nest.",
+                                "Join up to four notes with + for chords (C4+E4+G4). Use . to rest and a separate - step to sustain, e.g. C4+G4 - - .",
+                                "Drums: K kick, S snare, H closed hat, O open hat, T tom, C clap. Use + for simultaneous hits, e.g. K+H H S+H H.",
+                                hasSoundFont ? "Drum kits also support X crash, R ride and F floor tom." : "",
+                                "Prefix a step with ! to accent it."
+                            ]
+                                .filter(Boolean)
+                                .join(" ")
+                        },
+                        pan: {
+                            type: "number",
+                            minimum: -1,
+                            maximum: 1,
+                            description: "Stereo position from left (-1) to right (1)."
                         },
                         volume: { type: "number", exclusiveMinimum: 0, maximum: 1 }
                     },
@@ -71,9 +88,47 @@ export const songFunction = {
     }
 };
 
+export function singleSongPitch(tracks: unknown) {
+    if (!Array.isArray(tracks)) return;
+
+    let pitch: string | undefined;
+    for (const track of tracks) {
+        for (const note of track.notes.match(/[A-G][#b]?[0-8]/g) ?? []) {
+            if (pitch && pitch !== note) return;
+            pitch = note;
+        }
+    }
+    return pitch;
+}
+
+async function encodeSong(args: string[], input: string) {
+    const options = { env: {}, timeout: 20 * Millis.SECOND, killSignal: "SIGKILL" as const };
+    const { child, promise } = spawnP(process.execPath, args, { ...options, stdio: ["pipe", "pipe", "ignore"] });
+    // Read through EOF so opusenc cannot close the pipe before the renderer finishes.
+    const encode = execFileP(
+        "opusenc",
+        ["--quiet", "--ignorelength", "--music", "--bitrate", String(opusBitrate), "-", "-"],
+        {
+            ...options,
+            encoding: "buffer",
+            maxBuffer: maxSongBytes
+        }
+    );
+
+    try {
+        child.stdin!.on("error", swallow).end(input);
+        const [{ stdout }] = await Promise.all([encode, promise, pipeline(child.stdout!, encode.child.stdin!)]);
+        return stdout;
+    } catch (error) {
+        child.kill("SIGKILL");
+        encode.child.kill("SIGKILL");
+        throw error;
+    }
+}
+
 let rendering = false;
 
-export async function renderMedia(name: "image.png" | "song.wav", args: Record<string, unknown>) {
+export async function renderMedia(name: "image.png" | "song.ogg", args: Record<string, unknown>) {
     const input = JSON.stringify(args);
     if (Buffer.byteLength(input) > 32 * Bytes.KB) {
         return { error: "Simplify the input to fit in 32 KiB." };
@@ -84,27 +139,34 @@ export async function renderMedia(name: "image.png" | "song.wav", args: Record<s
 
     rendering = true;
     try {
+        const song = name === "song.ogg";
+        const assets = song
+            ? [soundFont]
+            : [
+                  join(__dirname, "../node_modules/@resvg/resvg-wasm"),
+                  dirname(require.resolve("@resvg/resvg-wasm")),
+                  join(ASSET_DIR, "image-gen/not-support/gg-sans-500.ttf")
+              ];
         // Keep untrusted rendering out of the bot process. 1536 WebAssembly pages = 96 MiB.
-        const render = execFileP(
-            process.execPath,
-            [
-                "--permission",
-                `--allow-fs-read=${join(__dirname, "../node_modules/@resvg/resvg-wasm")}`,
-                `--allow-fs-read=${dirname(require.resolve("@resvg/resvg-wasm"))}`,
-                `--allow-fs-read=${join(ASSET_DIR, "image-gen/not-support/gg-sans-500.ttf")}`,
-                "--wasm-max-mem-pages=1536",
-                "--max-old-space-size=64",
-                join(__dirname, "qwenRender.js"),
-                name
-            ],
-            {
-                env: {},
-                encoding: "buffer",
-                timeout: (name === "song.wav" ? 15 : 3) * Millis.SECOND,
-                killSignal: "SIGKILL",
-                maxBuffer: name === "song.wav" ? maxSongBytes : 5 * Bytes.MB
-            }
-        );
+        const argv = [
+            "--permission",
+            ...assets.map(path => `--allow-fs-read=${path}`),
+            "--wasm-max-mem-pages=1536",
+            "--max-old-space-size=64",
+            join(__dirname, "qwenRender.js"),
+            name
+        ];
+        if (song) {
+            return { name, contents: await encodeSong(argv, input) };
+        }
+
+        const render = execFileP(process.execPath, argv, {
+            env: {},
+            encoding: "buffer",
+            timeout: 3 * Millis.SECOND,
+            killSignal: "SIGKILL",
+            maxBuffer: 5 * Bytes.MB
+        });
         render.child.stdin!.on("error", swallow).end(input);
         const { stdout } = await render;
         if (!stdout.length) {

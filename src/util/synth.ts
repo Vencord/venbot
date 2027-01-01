@@ -1,23 +1,20 @@
-export const instruments = [
-    "sine",
-    "triangle",
-    "square",
-    "saw",
-    "pluck",
-    "bell",
-    "piano",
-    "organ",
-    "strings",
-    "guitar",
-    "bass",
-    "flute",
-    "drums"
-];
-export const subdivisions = [2, 3, 4, 6, 8];
+import { readFileSync } from "node:fs";
 
-export const maxSongBytes = 10 * 1024 * 1024;
-const sampleRate = 24000;
-const headerBytes = 44;
+import { AudioFiles, MIDIControllers, SoundBankLoader, SpessaLog, SpessaSynthProcessor } from "spessasynth_core";
+
+import {
+    hasSoundFont,
+    instruments,
+    kits,
+    maxSongBytes,
+    opusBitrate,
+    programs,
+    soundFont,
+    subdivisions
+} from "~/util/song";
+
+const drumNotes: Record<string, number> = { K: 36, S: 38, H: 42, O: 46, T: 47, F: 41, C: 39, X: 49, R: 51 };
+const sampleRate = 48000;
 const tau = 2 * Math.PI;
 
 function drumHit(note: string) {
@@ -39,11 +36,7 @@ function drumHit(note: string) {
     }
 }
 
-function voice(instrument: string, note: string) {
-    if (instrument === "drums") {
-        return drumHit(note);
-    }
-
+function midiNote(note: string) {
     const match = /^([A-G])([#b]?)([0-8])$/.exec(note);
     if (!match) {
         throw new Error("Invalid note");
@@ -55,6 +48,15 @@ function voice(instrument: string, note: string) {
         throw new Error("Note outside C0 to B8");
     }
 
+    return midi;
+}
+
+function voice(instrument: string, note: string) {
+    if (instrument === "drums") {
+        return drumHit(note);
+    }
+
+    const midi = midiNote(note);
     // Drop partials above Nyquist instead of folding them back into the audible range.
     const frequency = 440 * 2 ** ((midi - 69) / 12);
     const speed = tau * frequency;
@@ -119,8 +121,13 @@ function voice(instrument: string, note: string) {
 }
 
 function parseRepeat(token: string) {
-    const [, value, count = "1"] = /^(.+?)(?:\*(\d+))?$/.exec(token)!;
-    const repeats = Number(count);
+    const [, value, suffix] = /^(.+?)((?:\*\d+)*)$/.exec(token)!;
+    const repeats = suffix
+        ? suffix
+              .slice(1)
+              .split("*")
+              .reduce((n, count) => n * Number(count), 1)
+        : 1;
     if (!Number.isSafeInteger(repeats) || repeats < 1) {
         throw new Error("Invalid repeat count");
     }
@@ -141,8 +148,9 @@ function parsePattern(notes: string) {
     const normalized = notes
         .trim()
         .replace(/\s+/g, " ")
-        .replace(/ ?\* ?/g, "*");
-    const tokens = normalized.match(/\([^()]+\)(?:\*\d+)?|\S+/g);
+        .replace(/ ?\* ?/g, "*")
+        .replace(/([A-G][#b]?[0-8])(-+)/g, (_, pitch, ties) => pitch + " -".repeat(ties.length));
+    const tokens = normalized.match(/\([^()]+\)(?:\*\d+)*|\S+/g);
     if (!tokens) {
         throw new Error("Empty pattern");
     }
@@ -167,10 +175,105 @@ function parsePattern(notes: string) {
             }
         }
     }
-    return { length, steps: loop() };
+    return { length, loop };
 }
 
-export function renderSong({ bpm, stepsPerBeat = 2, tracks, durationSeconds }: Record<string, unknown>) {
+interface Track {
+    instrument: string;
+    volume: number;
+    pan: number;
+    loop: () => Generator<string, never>;
+    length: number;
+}
+
+async function sampler(tracks: Track[]) {
+    SpessaLog.setLogLevel(false, false, false);
+    const bank = SoundBankLoader.fromArrayBuffer(readFileSync(soundFont).buffer);
+    const synth = new SpessaSynthProcessor(sampleRate, { eventsEnabled: false, decodedSampleBudget: 32 * 1024 * 1024 });
+    synth.setSystemParameter("voiceCap", 96);
+    synth.soundBankManager.addSoundBank(bank, "main");
+    await synth.ready;
+
+    const channels = tracks.map(({ instrument, volume, pan }, channel) => {
+        const drums = Object.hasOwn(kits, instrument);
+        if (drums) {
+            synth.midiChannels[channel].setDrums(true);
+        }
+        synth.programChange(channel, drums ? kits[instrument] : programs[instrument]);
+        synth.controllerChange(channel, MIDIControllers.mainVolume, Math.round(110 * Math.sqrt(volume)));
+        synth.controllerChange(channel, MIDIControllers.pan, Math.round(63.5 * (1 + pan)));
+        return { drums, held: [] as number[] };
+    });
+
+    return {
+        play(channel: number, notes: string[], velocity: number) {
+            const { drums, held } = channels[channel];
+            for (const pitch of held) {
+                synth.noteOff(channel, pitch);
+            }
+            held.length = 0;
+            for (const note of notes) {
+                const pitch = drums ? drumNotes[note] : midiNote(note);
+                if (typeof pitch !== "number") {
+                    throw new Error("Invalid drum hit");
+                }
+                synth.noteOn(channel, pitch, velocity);
+                held.push(pitch);
+            }
+        },
+        render(left: Float32Array, right: Float32Array, start: number, end: number) {
+            for (let i = start; i < end; i += 128) {
+                synth.process(left, right, i, Math.min(128, end - i));
+            }
+        }
+    };
+}
+
+function chordNotes(note: string) {
+    if (note === ".") return [];
+    const chord = [...new Set(note.replace(/^!/, "").split("+"))];
+    if (chord.length > 4) {
+        throw new Error("Too many notes in one step");
+    }
+    return chord;
+}
+
+function playOscillators(track: Track, left: Float32Array, right: Float32Array, samplesPerStep: number) {
+    const { instrument, volume, pan } = track;
+    const steps = track.loop();
+    const sampleAt = (step: number) => Math.min(left.length, Math.round(step * samplesPerStep));
+    const gain = volume * 0.075;
+    let step = 0;
+    let next = steps.next().value;
+    while (sampleAt(step) < left.length) {
+        const start = sampleAt(step++);
+        const note = next;
+        next = steps.next().value;
+        if (note === ".") continue;
+
+        const chord = chordNotes(note);
+        const velocity = note.startsWith("!") ? 1.25 : 1;
+        const voices = chord.map(pitch => voice(instrument, pitch));
+        while (next === "-" && sampleAt(step) < left.length) {
+            step++;
+            next = steps.next().value;
+        }
+
+        const end = sampleAt(step);
+        for (let i = start; i < end; i++) {
+            const t = (i - start) / sampleRate;
+            const envelope = Math.min(1, t / 0.004, (end - 1 - i) / (0.02 * sampleRate));
+            let sum = 0;
+            for (const sample of voices) {
+                sum += sample(t);
+            }
+            left[i] += gain * velocity * envelope * sum * Math.sqrt(1 - pan);
+            right[i] += gain * velocity * envelope * sum * Math.sqrt(1 + pan);
+        }
+    }
+}
+
+export async function renderSong({ bpm, stepsPerBeat = 2, tracks, durationSeconds }: Record<string, unknown>) {
     if (
         typeof bpm !== "number" ||
         !(bpm > 0) ||
@@ -186,104 +289,77 @@ export function renderSong({ bpm, stepsPerBeat = 2, tracks, durationSeconds }: R
         throw new Error("Invalid track count");
     }
 
-    const samplesPerStep = (60 * sampleRate) / (bpm * stepsPerBeat);
-    // A note needs a sample between its silent attack and release endpoints.
-    if (samplesPerStep < 3) {
-        throw new Error("Steps too short to play");
-    }
-
-    const patterns = tracks.map(({ instrument, notes, volume = 1 }) => {
+    const patterns: Track[] = tracks.map(({ instrument, notes, volume = 1, pan = 0 }) => {
         if (
             !instruments.includes(instrument) ||
             typeof notes !== "string" ||
             typeof volume !== "number" ||
-            !(volume > 0 && volume <= 1)
+            !(volume > 0 && volume <= 1) ||
+            typeof pan !== "number" ||
+            !(pan >= -1 && pan <= 1)
         ) {
             throw new Error("Invalid track");
         }
-        return { instrument, volume, ...parsePattern(notes) };
+        return { instrument, volume, pan, ...parsePattern(notes) };
     });
 
     const length = Math.max(...patterns.map(track => track.length));
-    const patternSamples = Math.round(length * samplesPerStep);
-    const outputSamples = durationSeconds === undefined ? patternSamples : Math.round(durationSeconds * sampleRate);
-    if (outputSamples < 1 || headerBytes + outputSamples * 2 > maxSongBytes) {
-        throw new Error("Invalid WAV size");
+    const secondsPerStep = 60 / (bpm * stepsPerBeat);
+    const duration = durationSeconds ?? length * secondsPerStep;
+    const frames = Math.round(duration * sampleRate);
+    // Estimate the encoded size before allocating PCM. The encoder also enforces the actual byte limit.
+    const expectedBytes = (duration * opusBitrate * 1000) / 8;
+    if (frames < 1 || expectedBytes > maxSongBytes || secondsPerStep * sampleRate < 3) {
+        throw new Error("Invalid song length or tempo");
     }
 
-    const mix = new Float32Array(Math.min(patternSamples, outputSamples));
-    const sampleAt = (step: number) => Math.min(mix.length, Math.round(step * samplesPerStep));
-    for (const { instrument, steps, volume } of patterns) {
-        let step = 0;
-        let next = steps.next().value;
-        while (sampleAt(step) < mix.length) {
-            const start = sampleAt(step++);
-            const note = next;
-            next = steps.next().value;
-            if (note === ".") continue;
-
-            const chord = note.split("+");
-            if (chord.length > 4) {
-                throw new Error("Too many notes in one step");
-            }
-            const voices = chord.map(pitch => voice(instrument, pitch));
-            while (next === "-" && sampleAt(step) < mix.length) {
-                step++;
-                next = steps.next().value;
-            }
-
-            const end = sampleAt(step);
-            for (let i = start; i < end; i++) {
-                const t = (i - start) / sampleRate;
-                // Fade the edges of each note to avoid clicks.
-                const envelope = Math.min(1, t / 0.004, (end - 1 - i) / (0.02 * sampleRate));
-                let sum = 0;
-                for (const sample of voices) {
-                    sum += sample(t);
-                }
-                mix[i] += volume * envelope * sum;
-            }
+    const samplesPerStep = secondsPerStep * sampleRate;
+    const left = new Float32Array(frames);
+    const right = new Float32Array(frames);
+    const sampled: Track[] = [];
+    for (const track of patterns) {
+        if (hasSoundFont && (Object.hasOwn(programs, track.instrument) || Object.hasOwn(kits, track.instrument))) {
+            sampled.push(track);
+        } else {
+            playOscillators(track, left, right, samplesPerStep);
         }
     }
-    return encodeWav(mix, outputSamples);
-}
 
-function encodeWav(mix: Float32Array, outputSamples: number) {
+    if (sampled.length) {
+        const synth = await sampler(sampled);
+        const steps = sampled.map(track => track.loop());
+        for (let step = 0, start = 0; start < frames; step++) {
+            for (const [channel, track] of sampled.entries()) {
+                if (step && step % length === 0) steps[channel] = track.loop();
+                const note = steps[channel].next().value;
+                if (note === "-") continue;
+
+                const chord = chordNotes(note);
+                const velocity = note.startsWith("!") ? 124 : step % stepsPerBeat === 0 ? 108 : 96;
+                synth.play(channel, chord, velocity);
+            }
+            const end = Math.min(frames, Math.round((step + 1) * samplesPerStep));
+            synth.render(left, right, start, end);
+            start = end;
+        }
+    }
+
+    const fade = 0.025 * sampleRate;
     let peak = 0;
-    for (const sample of mix) {
-        peak = Math.max(peak, Math.abs(sample));
+    for (let i = 0; i < frames; i++) {
+        const gain = Math.min(1, (frames - 1 - i) / fade);
+        left[i] *= gain;
+        right[i] *= gain;
+        peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
     }
     if (!peak) {
         throw new Error("Empty song");
     }
-
-    // Mono, 16-bit PCM.
-    const wav = Buffer.alloc(headerBytes + outputSamples * 2);
-    wav.write("RIFF");
-    wav.writeUInt32LE(wav.length - 8, 4);
-    wav.write("WAVEfmt ", 8);
-    wav.writeUInt32LE(16, 16);
-    wav.writeUInt16LE(1, 20);
-    wav.writeUInt16LE(1, 22);
-    wav.writeUInt32LE(sampleRate, 24);
-    wav.writeUInt32LE(sampleRate * 2, 28);
-    wav.writeUInt16LE(2, 32);
-    wav.writeUInt16LE(16, 34);
-    wav.write("data", 36);
-    wav.writeUInt32LE(wav.length - headerBytes, 40);
-    for (let i = 0; i < mix.length; i++) {
-        wav.writeInt16LE(Math.round((mix[i] / peak) * 28000), headerBytes + 2 * i);
+    // Leave headroom for peaks introduced by lossy encoding.
+    const gain = 0.85 / peak;
+    for (let i = 0; i < frames; i++) {
+        left[i] *= gain;
+        right[i] *= gain;
     }
-
-    // Copy the encoded loop and fade out if the last repeat cuts a note short.
-    const end = headerBytes + mix.length * 2;
-    wav.fill(wav.subarray(headerBytes, end), end);
-    if (outputSamples % mix.length) {
-        const fade = 0.02 * sampleRate;
-        for (let i = 0; i < Math.min(fade, outputSamples); i++) {
-            const offset = wav.length - (i + 1) * 2;
-            wav.writeInt16LE(Math.round(wav.readInt16LE(offset) * (i / fade)), offset);
-        }
-    }
-    return wav;
+    return Buffer.from(AudioFiles.writeWAV([left, right], sampleRate, { format: "s16le", normalizeAudio: false }));
 }

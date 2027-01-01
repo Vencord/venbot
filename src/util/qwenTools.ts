@@ -5,7 +5,7 @@ import { fetchPage, fetchPageEnabled, fetchPageFunction } from "~/util/fetchPage
 import { NOOP } from "~/util/functions";
 import { completeQwen, parseToolArguments, type ChatMessage, type ToolCall } from "~/util/qwen";
 import { dmFunction, runChatDm } from "~/util/qwenDm";
-import { renderMedia, songFunction, svgFunction } from "~/util/qwenMedia";
+import { renderMedia, singleSongPitch, songFunction, svgFunction } from "~/util/qwenMedia";
 
 type Attachment = { name: string; contents: Buffer };
 
@@ -20,7 +20,7 @@ const toolTemplates = [
         definition: songFunction,
         progress: "Making music...",
         limit: 2,
-        run: (args: Record<string, unknown>) => renderMedia("song.wav", args)
+        run: (args: Record<string, unknown>) => renderMedia("song.ogg", args)
     },
     {
         definition: webSearchFunction,
@@ -43,7 +43,7 @@ const maxToolRounds = 4;
 async function runTool(
     call: ToolCall,
     tools: typeof toolTemplates,
-    files: Attachment[],
+    files: Map<string, Attachment>,
     reportProgress: (note: string) => void
 ) {
     const tool = tools.find(tool => tool.definition.name === call.function.name);
@@ -60,8 +60,17 @@ async function runTool(
     tool.limit--;
     const result = await tool.run(args);
     if ("contents" in result && result.contents) {
+        files.set(result.name, result);
+
+        const pitch = result.name === "song.ogg" && singleSongPitch(args.tracks);
+        if (pitch && tool.limit > 0) {
+            return {
+                attached: result.name,
+                note: `The only pitch in the score is ${pitch}. If the user wanted a melody, call render_song again with all its notes to replace this file. Keep it if a single pitch was intentional.`
+            };
+        }
+
         tool.limit = 0;
-        files.push(result);
         return { attached: result.name };
     }
     return result;
@@ -77,8 +86,13 @@ interface AnswerOptions {
 }
 
 export async function generateQwenAnswer(messages: ChatMessage[], { reportProgress = NOOP, chat }: AnswerOptions) {
-    const files: Attachment[] = [];
+    const files = new Map<string, Attachment>();
     const tools = toolTemplates.map(tool => ({ ...tool }));
+
+    function finish(text: string) {
+        return { text: text || (files.size ? "Here you go!" : ""), files: [...files.values()] };
+    }
+
     let retriedInvalidCall = false;
     for (let turn = 0; turn <= maxToolRounds; turn++) {
         if (chat && !chat.isCurrentRequest()) {
@@ -94,8 +108,9 @@ export async function generateQwenAnswer(messages: ChatMessage[], { reportProgre
         try {
             choice = await completeQwen(messages, offered);
         } catch (error) {
+            if (files.size) break;
             if (error instanceof DOMException && error.name === "TimeoutError") {
-                return { text: "Qwen timed out. Please try again.", files };
+                return finish("Qwen timed out. Please try again.");
             }
             throw error;
         }
@@ -104,6 +119,10 @@ export async function generateQwenAnswer(messages: ChatMessage[], { reportProgre
         const truncated = finishReason === "length";
         const calls = response.tool_calls;
         if (!truncated && calls?.length && offered.length && calls.every(call => call?.id && call.function?.name)) {
+            if (files.size && !calls.some(call => offered.some(tool => tool.name === call.function.name))) {
+                break;
+            }
+
             messages.push(response);
             for (const call of calls) {
                 if (chat && !chat.isCurrentRequest()) {
@@ -126,10 +145,10 @@ export async function generateQwenAnswer(messages: ChatMessage[], { reportProgre
 
         const answer = response.content?.trim();
         if (!truncated && !calls?.length && !toolMarkup.test(answer ?? "")) {
-            return { text: answer || (files.length ? "Here you go!" : ""), files };
+            return finish(answer ?? "");
         }
 
-        if (retriedInvalidCall) {
+        if (files.size || retriedInvalidCall) {
             break;
         }
 
@@ -142,5 +161,5 @@ export async function generateQwenAnswer(messages: ChatMessage[], { reportProgre
         });
     }
 
-    return { text: "Qwen could not finish the tool request.", files };
+    return finish(files.size ? "" : "Qwen could not finish the tool request.");
 }

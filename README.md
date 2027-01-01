@@ -19,6 +19,12 @@ Prequisites: git, nodejs, pnpm
 1. Run `pnpm install` to install dependencies
 2. Run `pnpm start` to start the bot
 
+## Qwen music
+
+Install `opus-tools` for `opusenc` when running outside the container.
+For sampled instruments, put a General MIDI SoundFont such as [GeneralUser GS](https://schristiancollins.com/generaluser) at `data/qwen.sf2` before starting the bot.
+Without it, Qwen uses the built-in synth.
+
 ## Running as a service
 
 1. Copy `assets/examples/venbot.service` to your systemd service directory. Tweak the `WorkingDirectory` value to wherever you cloned the repo.
