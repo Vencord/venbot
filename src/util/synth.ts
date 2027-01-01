@@ -15,7 +15,9 @@ export const instruments = [
 ];
 export const subdivisions = [2, 3, 4, 6, 8];
 
+export const maxSongBytes = 10 * 1024 * 1024;
 const sampleRate = 24000;
+const headerBytes = 44;
 const tau = 2 * Math.PI;
 
 function drumHit(note: string) {
@@ -116,17 +118,78 @@ function voice(instrument: string, note: string) {
     }
 }
 
-export function renderSong({ bpm, stepsPerBeat = 2, tracks }: Record<string, unknown>) {
+function parseRepeat(token: string) {
+    const [, value, count = "1"] = /^(.+?)(?:\*(\d+))?$/.exec(token)!;
+    const repeats = Number(count);
+    if (!Number.isSafeInteger(repeats) || repeats < 1) {
+        throw new Error("Invalid repeat count");
+    }
+    return { value, repeats };
+}
+
+// Read repeats lazily so even a huge count can't allocate a huge array.
+function* expand<T>(items: { value: T; repeats: number }[]) {
+    for (const { value, repeats } of items) {
+        for (let i = 0; i < repeats; i++) {
+            yield value;
+        }
+    }
+}
+
+function parsePattern(notes: string) {
+    // Qwen sometimes puts a space between a note and its repeat count.
+    const normalized = notes
+        .trim()
+        .replace(/\s+/g, " ")
+        .replace(/ ?\* ?/g, "*");
+    const tokens = normalized.match(/\([^()]+\)(?:\*\d+)?|\S+/g);
+    if (!tokens) {
+        throw new Error("Empty pattern");
+    }
+
+    let length = 0;
+    const groups = tokens.map(token => {
+        const { value, repeats } = parseRepeat(token);
+        const steps =
+            value.startsWith("(") && value.endsWith(")")
+                ? value.slice(1, -1).trim().split(" ").map(parseRepeat)
+                : [{ value, repeats: 1 }];
+        for (const step of steps) {
+            length += step.repeats * repeats;
+        }
+        return { value: steps, repeats };
+    });
+
+    function* loop(): Generator<string, never> {
+        while (true) {
+            for (const steps of expand(groups)) {
+                yield* expand(steps);
+            }
+        }
+    }
+    return { length, steps: loop() };
+}
+
+export function renderSong({ bpm, stepsPerBeat = 2, tracks, durationSeconds }: Record<string, unknown>) {
     if (
         typeof bpm !== "number" ||
-        !(bpm >= 60 && bpm <= 200) ||
+        !(bpm > 0) ||
         typeof stepsPerBeat !== "number" ||
         !subdivisions.includes(stepsPerBeat)
     ) {
         throw new Error("Invalid tempo");
     }
+    if (durationSeconds !== undefined && (typeof durationSeconds !== "number" || !(durationSeconds > 0))) {
+        throw new Error("Invalid duration");
+    }
     if (!Array.isArray(tracks) || tracks.length < 1 || tracks.length > 8) {
         throw new Error("Invalid track count");
+    }
+
+    const samplesPerStep = (60 * sampleRate) / (bpm * stepsPerBeat);
+    // A note needs a sample between its silent attack and release endpoints.
+    if (samplesPerStep < 3) {
+        throw new Error("Steps too short to play");
     }
 
     const patterns = tracks.map(({ instrument, notes, volume = 1 }) => {
@@ -138,20 +201,25 @@ export function renderSong({ bpm, stepsPerBeat = 2, tracks }: Record<string, unk
         ) {
             throw new Error("Invalid track");
         }
-        return { instrument, steps: notes.trim().split(/\s+/), volume };
+        return { instrument, volume, ...parsePattern(notes) };
     });
 
-    const length = Math.max(...patterns.map(track => track.steps.length));
-    const samplesPerStep = (60 * sampleRate) / (bpm * stepsPerBeat);
-    const sampleAt = (step: number) => Math.round(step * samplesPerStep);
-    if (sampleAt(length) > 30 * sampleRate) {
-        throw new Error("Song exceeds 30 seconds");
+    const length = Math.max(...patterns.map(track => track.length));
+    const patternSamples = Math.round(length * samplesPerStep);
+    const outputSamples = durationSeconds === undefined ? patternSamples : Math.round(durationSeconds * sampleRate);
+    if (outputSamples < 1 || headerBytes + outputSamples * 2 > maxSongBytes) {
+        throw new Error("Invalid WAV size");
     }
 
-    const mix = new Float32Array(sampleAt(length));
+    const mix = new Float32Array(Math.min(patternSamples, outputSamples));
+    const sampleAt = (step: number) => Math.min(mix.length, Math.round(step * samplesPerStep));
     for (const { instrument, steps, volume } of patterns) {
-        for (let step = 0; step < length; step++) {
-            const note = steps[step % steps.length];
+        let step = 0;
+        let next = steps.next().value;
+        while (sampleAt(step) < mix.length) {
+            const start = sampleAt(step++);
+            const note = next;
+            next = steps.next().value;
             if (note === ".") continue;
 
             const chord = note.split("+");
@@ -159,12 +227,12 @@ export function renderSong({ bpm, stepsPerBeat = 2, tracks }: Record<string, unk
                 throw new Error("Too many notes in one step");
             }
             const voices = chord.map(pitch => voice(instrument, pitch));
-            const start = sampleAt(step);
-            while (step + 1 < length && steps[(step + 1) % steps.length] === "-") {
+            while (next === "-" && sampleAt(step) < mix.length) {
                 step++;
+                next = steps.next().value;
             }
 
-            const end = sampleAt(step + 1);
+            const end = sampleAt(step);
             for (let i = start; i < end; i++) {
                 const t = (i - start) / sampleRate;
                 // Fade the edges of each note to avoid clicks.
@@ -177,10 +245,10 @@ export function renderSong({ bpm, stepsPerBeat = 2, tracks }: Record<string, unk
             }
         }
     }
-    return encodeWav(mix);
+    return encodeWav(mix, outputSamples);
 }
 
-function encodeWav(mix: Float32Array) {
+function encodeWav(mix: Float32Array, outputSamples: number) {
     let peak = 0;
     for (const sample of mix) {
         peak = Math.max(peak, Math.abs(sample));
@@ -190,7 +258,7 @@ function encodeWav(mix: Float32Array) {
     }
 
     // Mono, 16-bit PCM.
-    const wav = Buffer.alloc(44 + mix.length * 2);
+    const wav = Buffer.alloc(headerBytes + outputSamples * 2);
     wav.write("RIFF");
     wav.writeUInt32LE(wav.length - 8, 4);
     wav.write("WAVEfmt ", 8);
@@ -202,9 +270,20 @@ function encodeWav(mix: Float32Array) {
     wav.writeUInt16LE(2, 32);
     wav.writeUInt16LE(16, 34);
     wav.write("data", 36);
-    wav.writeUInt32LE(wav.length - 44, 40);
+    wav.writeUInt32LE(wav.length - headerBytes, 40);
     for (let i = 0; i < mix.length; i++) {
-        wav.writeInt16LE(Math.round((mix[i] / peak) * 28000), 44 + 2 * i);
+        wav.writeInt16LE(Math.round((mix[i] / peak) * 28000), headerBytes + 2 * i);
+    }
+
+    // Copy the encoded loop and fade out if the last repeat cuts a note short.
+    const end = headerBytes + mix.length * 2;
+    wav.fill(wav.subarray(headerBytes, end), end);
+    if (outputSamples % mix.length) {
+        const fade = 0.02 * sampleRate;
+        for (let i = 0; i < Math.min(fade, outputSamples); i++) {
+            const offset = wav.length - (i + 1) * 2;
+            wav.writeInt16LE(Math.round(wav.readInt16LE(offset) * (i / fade)), offset);
+        }
     }
     return wav;
 }

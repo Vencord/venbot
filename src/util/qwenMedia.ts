@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { ASSET_DIR, Bytes, Millis } from "~/constants";
 import { execFileP } from "~/util/childProcess";
 import { swallow } from "~/util/functions";
-import { instruments, subdivisions } from "~/util/synth";
+import { instruments, maxSongBytes, subdivisions } from "~/util/synth";
 
 export const svgFunction = {
     name: "render_svg",
@@ -23,13 +23,19 @@ export const svgFunction = {
 export const songFunction = {
     name: "render_song",
     description: [
-        "Render up to 30 seconds of music with synths and drums and attach the WAV to your reply.",
-        "Layer tracks for melody, harmony, bass and drums. Shorter tracks loop to match the longest one."
+        "Render music with synths and drums and attach the WAV (up to 10 MiB, about 218 seconds).",
+        "Write a short loop with *N for repeated notes and bars. Set durationSeconds for the full song length.",
+        "Shorter tracks loop to match the longest one. The renderer loops or trims the arrangement to fit durationSeconds."
     ].join(" "),
     parameters: {
         type: "object",
         properties: {
-            bpm: { type: "number", minimum: 60, maximum: 200 },
+            bpm: { type: "number", exclusiveMinimum: 0 },
+            durationSeconds: {
+                type: "number",
+                exclusiveMinimum: 0,
+                description: "Total playback time in seconds. Defaults to one pass of the longest track."
+            },
             stepsPerBeat: {
                 type: "integer",
                 enum: subdivisions,
@@ -47,6 +53,7 @@ export const songFunction = {
                         notes: {
                             type: "string",
                             description: [
+                                "Repeat a step or group with *N, e.g. E2*16 or (K H S H)*4. Groups cannot nest.",
                                 "Space-separated steps from C0 to B8, including sharps and flats (F#4, Bb3).",
                                 "Join up to four notes with + for chords (C4+E4+G4). Use . to rest and - to sustain.",
                                 "Drums: K kick, S snare, H closed hat, O open hat, T tom, C clap. Combine hits with +."
@@ -93,9 +100,9 @@ export async function renderMedia(name: "image.png" | "song.wav", args: Record<s
             {
                 env: {},
                 encoding: "buffer",
-                timeout: 3 * Millis.SECOND,
+                timeout: (name === "song.wav" ? 15 : 3) * Millis.SECOND,
                 killSignal: "SIGKILL",
-                maxBuffer: 5 * Bytes.MB
+                maxBuffer: name === "song.wav" ? maxSongBytes : 5 * Bytes.MB
             }
         );
         render.child.stdin!.on("error", swallow).end(input);
