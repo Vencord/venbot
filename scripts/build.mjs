@@ -120,10 +120,10 @@ const includeDirPlugin = namespace => ({
 });
 
 await esbuild.build({
-    entryPoints: ["src/index.ts", "src/qwenRender.ts"],
+    entryPoints: ["src/index.ts"],
     bundle: true,
     plugins: [gitDataPlugin, includeDirPlugin("commands"), includeDirPlugin("modules"), makeAllPackagesExternalPlugin],
-    outdir: "dist",
+    outfile: "dist/index.js",
     minify: false,
     treeShaking: true,
     target: "esnext",
@@ -135,4 +135,16 @@ await esbuild.build({
     jsxFactory: "createElement",
     jsxFragment: "Fragment",
     logOverride: { "direct-eval": "silent" }
+});
+
+// Bundle the sampler so the renderer only needs read access to its fixed assets.
+await esbuild.build({
+    entryPoints: ["src/qwenRender.ts"],
+    bundle: true,
+    external: ["@resvg/resvg-wasm"],
+    outfile: "dist/qwenRender.js",
+    platform: "node",
+    target: "esnext",
+    sourcemap: "linked",
+    logLevel: "info"
 });

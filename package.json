@@ -41,6 +41,7 @@
         "pako": "^3.0.3",
         "parse-duration": "^2.1.5",
         "sharp": "^0.35.6",
+        "spessasynth_core": "^4.4.16",
         "tesseract.js": "^7.0.0",
         "toml": "^5.0.1",
         "valibot": "^1.6.0",

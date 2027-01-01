@@ -28,6 +28,10 @@ RUN pnpm build
 
 FROM node:24-slim
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends opus-tools \
+    && rm -rf /var/lib/apt/lists/*
+
 # Fastify defaults to localhost, which would make the published port unreachable
 ENV HTTP_HOST=0.0.0.0
 ENV VENBOT_CONTAINER=1
